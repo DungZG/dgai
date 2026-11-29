@@ -7606,6 +7606,10 @@
     "You have already checked in today": "Hôm nay bạn đã điểm danh rồi",
     "Daily check-in reward: {{credits}} credits": "Thưởng điểm danh: {{credits}} credit",
     "Your active plans and remaining quota": "Gói đang dùng và hạn mức còn lại",
-    "No active subscription": "Chưa có gói nào đang hoạt động"
+    "No active subscription": "Chưa có gói nào đang hoạt động",
+    "Networks offered to customers": "Mạng cho khách chọn",
+    "Comma separated, e.g. TRON,BSC,ETH": "Cách nhau bằng dấu phẩy, ví dụ TRON,BSC,ETH",
+    "Customers pick one of these chains at checkout. When empty, only the single network code above is offered.": "Khách chọn một mạng khi thanh toán. Để trống thì chỉ dùng mã mạng đơn ở trên.",
+    "Unsupported payment network": "Mạng thanh toán không được hỗ trợ"
   }
 }

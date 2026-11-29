@@ -376,6 +376,7 @@ export type BillingSettings = {
   CryptomusPaymentAPIKey: string
   CryptomusPaymentAPIKeyConfigured: boolean
   CryptoNetwork: string
+  CryptoNetworks: string
   CryptoMinTopUp: number
   CryptoMaxTopUp: number
   'checkin_setting.enabled': boolean

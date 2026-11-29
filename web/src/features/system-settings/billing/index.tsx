@@ -128,6 +128,7 @@ const defaultBillingSettings: BillingSettings = {
   CryptomusPaymentAPIKey: '',
   CryptomusPaymentAPIKeyConfigured: false,
   CryptoNetwork: '',
+  CryptoNetworks: '',
   CryptoMinTopUp: 10,
   CryptoMaxTopUp: 100,
   'checkin_setting.enabled': false,

@@ -30,7 +30,7 @@ func cryptoOrigin() string {
 	return u.String()
 }
 func isCryptoTopUpEnabled() bool {
-	return operation_setting.IsPaymentComplianceConfirmed() && setting.CryptoEnabled && strings.TrimSpace(setting.CryptomusMerchantID) != "" && strings.TrimSpace(setting.CryptomusPaymentAPIKey) != "" && strings.TrimSpace(setting.CryptoNetwork) != "" && cryptoOrigin() != ""
+	return operation_setting.IsPaymentComplianceConfirmed() && setting.CryptoEnabled && strings.TrimSpace(setting.CryptomusMerchantID) != "" && strings.TrimSpace(setting.CryptomusPaymentAPIKey) != "" && len(setting.CryptoNetworkOptions()) > 0 && cryptoOrigin() != ""
 }
 
 // cryptoAmount turns the wallet amount the customer typed into the USD figure
@@ -65,10 +65,23 @@ func RequestCryptomusPay(c *gin.Context) {
 		return
 	}
 	var request struct {
-		Amount int64 `json:"amount"`
+		Amount  int64  `json:"amount"`
+		Network string `json:"network"`
 	}
 	if c.ShouldBindJSON(&request) != nil {
 		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	// The customer picks the chain; a network outside the allow list is refused
+	// rather than forwarded, so an unknown value cannot reach Cryptomus.
+	network := strings.ToUpper(strings.TrimSpace(request.Network))
+	if network == "" {
+		if options := setting.CryptoNetworkOptions(); len(options) == 1 {
+			network = options[0]
+		}
+	}
+	if !setting.IsSupportedCryptoNetwork(network) {
+		common.ApiErrorT(c, "Unsupported payment network")
 		return
 	}
 	quota, usd, err := cryptoAmount(request.Amount)
@@ -90,14 +103,14 @@ func RequestCryptomusPay(c *gin.Context) {
 	tradeNo := "CRY" + common.GetRandomString(29)
 	money, _ := decimal.RequireFromString(usd).Float64()
 	order := &model.TopUp{UserId: c.GetInt("id"), Amount: request.Amount, Money: money, TradeNo: tradeNo, PaymentMethod: model.PaymentMethodCryptomus, PaymentProvider: model.PaymentProviderCryptomus, CreateTime: now, Status: common.TopUpStatusPending}
-	payment := &model.CryptoPayment{TradeNo: tradeNo, UserId: c.GetInt("id"), AmountUSD: usd, BaseQuota: quota, BonusQuota: bonus, Network: setting.CryptoNetwork, Currency: "USDT", ExpiresAt: now + 3600, NextCheckAt: now + 60, CreateTime: now}
+	payment := &model.CryptoPayment{TradeNo: tradeNo, UserId: c.GetInt("id"), AmountUSD: usd, BaseQuota: quota, BonusQuota: bonus, Network: network, Currency: setting.CryptoCurrency, ExpiresAt: now + 3600, NextCheckAt: now + 60, CreateTime: now}
 	if model.CreateCryptoTopUp(order, payment) != nil {
 		common.ApiErrorT(c, "Failed to create order")
 		return
 	}
 	origin := cryptoOrigin()
 	client := cryptoClient()
-	info, err := client.Create(c.Request.Context(), cryptomus.CreateRequest{Amount: usd, Currency: "USD", OrderID: tradeNo, Network: payment.Network, ToCurrency: "USDT", Currencies: []cryptomus.Currency{{Currency: "USDT", Network: payment.Network}}, URLCallback: origin + "/api/cryptomus/webhook", URLReturn: origin + "/wallet", URLSuccess: origin + "/wallet", Lifetime: 3600, IsPaymentMultiple: true, AccuracyPaymentPercent: cryptomus.SettlementTolerancePercent})
+	info, err := client.Create(c.Request.Context(), cryptomus.CreateRequest{Amount: usd, Currency: "USD", OrderID: tradeNo, Network: network, ToCurrency: setting.CryptoCurrency, Currencies: []cryptomus.Currency{{Currency: setting.CryptoCurrency, Network: network}}, URLCallback: origin + "/api/cryptomus/webhook", URLReturn: origin + "/wallet", URLSuccess: origin + "/wallet", Lifetime: 3600, IsPaymentMultiple: true, AccuracyPaymentPercent: cryptomus.SettlementTolerancePercent})
 	if err != nil {
 		info, err = client.Info(c.Request.Context(), tradeNo)
 	}

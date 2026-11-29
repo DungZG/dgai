@@ -7606,6 +7606,10 @@
     "You have already checked in today": "Сегодня вы уже отметились",
     "Daily check-in reward: {{credits}} credits": "Награда за отметку: {{credits}} кредитов",
     "Your active plans and remaining quota": "Активные планы и остаток квоты",
-    "No active subscription": "Нет активной подписки"
+    "No active subscription": "Нет активной подписки",
+    "Networks offered to customers": "Сети, доступные клиентам",
+    "Comma separated, e.g. TRON,BSC,ETH": "Через запятую, например TRON,BSC,ETH",
+    "Customers pick one of these chains at checkout. When empty, only the single network code above is offered.": "Клиент выбирает сеть при оплате. Пусто — предлагается только сеть выше.",
+    "Unsupported payment network": "Неподдерживаемая сеть оплаты"
   }
 }

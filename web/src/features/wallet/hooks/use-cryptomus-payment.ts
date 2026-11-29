@@ -139,7 +139,7 @@ export function useCryptomusPayment(onPaid: () => void) {
   }, [refresh])
 
   const createPayment = useCallback(
-    async (amount: number) => {
+    async (amount: number, network?: string) => {
       const savedTradeNo = readPendingTradeNo()
       if (savedTradeNo) {
         setPendingTradeNo(savedTradeNo)
@@ -149,7 +149,7 @@ export function useCryptomusPayment(onPaid: () => void) {
       setCreating(true)
       setError(null)
       try {
-        const response = await requestCryptomusPayment({ amount })
+        const response = await requestCryptomusPayment({ amount, network })
         if (!isApiSuccess(response) || !response.data) {
           setError(
             getServerMessage(response) ??

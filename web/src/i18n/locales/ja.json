@@ -7606,6 +7606,10 @@
     "You have already checked in today": "本日はすでにチェックイン済みです",
     "Daily check-in reward: {{credits}} credits": "毎日チェックイン報酬：{{credits}} クレジット",
     "Your active plans and remaining quota": "有効なプランと残りのクォータ",
-    "No active subscription": "有効なサブスクリプションがありません"
+    "No active subscription": "有効なサブスクリプションがありません",
+    "Networks offered to customers": "顧客が選択できるネットワーク",
+    "Comma separated, e.g. TRON,BSC,ETH": "カンマ区切り、例: TRON,BSC,ETH",
+    "Customers pick one of these chains at checkout. When empty, only the single network code above is offered.": "顧客は決済時にチェーンを選びます。空欄なら上の単一ネットワークのみ提供します。",
+    "Unsupported payment network": "未対応の決済ネットワーク"
   }
 }

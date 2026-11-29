@@ -36,12 +36,13 @@ const initial: CryptomusSettingsValues = {
   CryptomusPaymentAPIKey: '',
   CryptomusPaymentAPIKeyConfigured: false,
   CryptoNetwork: '',
+  CryptoNetworks: '',
   CryptoMinTopUp: 10,
   CryptoMaxTopUp: 100,
 }
 
 describe('Cryptomus settings schema', () => {
-  it('rejects enabling without a network code', () => {
+  it('rejects enabling without any network', () => {
     const result = schema.safeParse({
       ...initial,
       CryptoEnabled: true,
@@ -51,8 +52,8 @@ describe('Cryptomus settings schema', () => {
     expect(result.success).toBe(false)
     expect(result.error?.issues).toContainEqual(
       expect.objectContaining({
-        path: ['CryptoNetwork'],
-        message: 'Enter the network code before enabling Cryptomus',
+        path: ['CryptoNetworks'],
+        message: 'Enter at least one network before enabling Cryptomus',
       })
     )
   })

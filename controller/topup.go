@@ -134,6 +134,8 @@ func GetTopUpInfo(c *gin.Context) {
 
 	data := gin.H{
 		"enable_crypto_topup": isCryptoTopUpEnabled(),
+		"crypto_networks":     setting.CryptoNetworkOptions(),
+		"crypto_currency":     setting.CryptoCurrency,
 		"crypto_min_topup":    setting.CryptoMinTopUp,
 		"crypto_max_topup":    setting.CryptoMaxTopUp,
 		// The invoice is USD, so the client needs the same display-to-USD rate

@@ -26,6 +26,7 @@ export interface CryptomusSettingsValues {
   CryptomusPaymentAPIKey: string
   CryptomusPaymentAPIKeyConfigured: boolean
   CryptoNetwork: string
+  CryptoNetworks: string
   CryptoMinTopUp: number
   CryptoMaxTopUp: number
 }
@@ -42,6 +43,7 @@ export const cryptomusSettingsShape = {
   CryptomusPaymentAPIKey: z.string(),
   CryptomusPaymentAPIKeyConfigured: z.boolean(),
   CryptoNetwork: z.string(),
+  CryptoNetworks: z.string(),
   CryptoMinTopUp: amount,
   CryptoMaxTopUp: amount,
 }
@@ -60,11 +62,11 @@ export function refineCryptomusSettings(
 
   if (!values.CryptoEnabled) return
 
-  if (!values.CryptoNetwork.trim()) {
+  if (!values.CryptoNetwork.trim() && !values.CryptoNetworks.trim()) {
     context.addIssue({
       code: 'custom',
-      path: ['CryptoNetwork'],
-      message: 'Enter the network code before enabling Cryptomus',
+      path: ['CryptoNetworks'],
+      message: 'Enter at least one network before enabling Cryptomus',
     })
   }
 
@@ -115,6 +117,11 @@ export function buildCryptomusUpdates(
 
   if (network !== initial.CryptoNetwork.trim()) {
     updates.push({ key: 'CryptoNetwork', value: network })
+  }
+
+  const networks = values.CryptoNetworks.trim()
+  if (networks !== initial.CryptoNetworks.trim()) {
+    updates.push({ key: 'CryptoNetworks', value: networks })
   }
 
   if (values.CryptoMinTopUp !== initial.CryptoMinTopUp) {

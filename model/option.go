@@ -109,6 +109,8 @@ func InitOptionMap() {
 	common.OptionMap["CryptomusMerchantID"] = setting.CryptomusMerchantID
 	common.OptionMap["CryptomusPaymentAPIKey"] = setting.CryptomusPaymentAPIKey
 	common.OptionMap["CryptoNetwork"] = setting.CryptoNetwork
+	common.OptionMap["CryptoNetworks"] = strings.Join(setting.CryptoNetworks, ",")
+	common.OptionMap["CryptoCurrency"] = setting.CryptoCurrency
 	common.OptionMap["CryptoMinTopUp"] = strconv.Itoa(setting.CryptoMinTopUp)
 	common.OptionMap["CryptoMaxTopUp"] = strconv.Itoa(setting.CryptoMaxTopUp)
 	common.OptionMap["WaffoEnabled"] = strconv.FormatBool(setting.WaffoEnabled)
@@ -649,6 +651,10 @@ func updateOptionMap(key string, value string) (err error) {
 		setting.CryptomusPaymentAPIKey = strings.TrimSpace(value)
 	case "CryptoNetwork":
 		setting.CryptoNetwork = strings.TrimSpace(value)
+	case "CryptoNetworks":
+		setting.CryptoNetworks = setting.SplitCryptoNetworks(value)
+	case "CryptoCurrency":
+		setting.CryptoCurrency = setting.NormalizeCryptoCurrency(value)
 	case "CryptoMinTopUp":
 		setting.CryptoMinTopUp, _ = strconv.Atoi(value)
 	case "CryptoMaxTopUp":

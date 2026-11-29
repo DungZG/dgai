@@ -1084,6 +1084,7 @@ export function PaymentSettingsSection({
     CryptomusPaymentAPIKeyConfigured:
       currentFormValues.CryptomusPaymentAPIKeyConfigured,
     CryptoNetwork: currentFormValues.CryptoNetwork,
+    CryptoNetworks: currentFormValues.CryptoNetworks,
     CryptoMinTopUp: currentFormValues.CryptoMinTopUp,
     CryptoMaxTopUp: currentFormValues.CryptoMaxTopUp,
   }
@@ -2139,6 +2140,34 @@ export function PaymentSettingsSection({
                         <FormDescription>
                           {t(
                             'Required before enabling. Use the exact network code Cryptomus lists for your merchant; this form does not assume a chain.'
+                          )}
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name='CryptoNetworks'
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('Networks offered to customers')}</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder={t(
+                              'Comma separated, e.g. TRON,BSC,ETH'
+                            )}
+                            autoComplete='off'
+                            {...field}
+                            onChange={(event) =>
+                              field.onChange(event.target.value)
+                            }
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          {t(
+                            'Customers pick one of these chains at checkout. When empty, only the single network code above is offered.'
                           )}
                         </FormDescription>
                         <FormMessage />

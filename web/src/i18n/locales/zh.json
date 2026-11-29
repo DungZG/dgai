@@ -7606,6 +7606,10 @@
     "You have already checked in today": "今天已经签到过了",
     "Daily check-in reward: {{credits}} credits": "每日签到奖励：{{credits}} 积分",
     "Your active plans and remaining quota": "您的有效套餐与剩余额度",
-    "No active subscription": "没有有效订阅"
+    "No active subscription": "没有有效订阅",
+    "Networks offered to customers": "允许客户选择的网络",
+    "Comma separated, e.g. TRON,BSC,ETH": "以逗号分隔，例如 TRON,BSC,ETH",
+    "Customers pick one of these chains at checkout. When empty, only the single network code above is offered.": "客户在结账时选择其中一条链。留空时只提供上方的单一网络。",
+    "Unsupported payment network": "不支持的支付网络"
   }
 }

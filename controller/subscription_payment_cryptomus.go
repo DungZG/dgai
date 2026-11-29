@@ -17,7 +17,8 @@ import (
 const subscriptionCryptomusPrefix = "SCRY"
 
 type SubscriptionCryptomusPayRequest struct {
-	PlanId int `json:"plan_id"`
+	PlanId  int    `json:"plan_id"`
+	Network string `json:"network"`
 }
 
 // RequestSubscriptionCryptomusPay opens a USDT invoice that buys a plan
@@ -57,6 +58,16 @@ func RequestSubscriptionCryptomusPay(c *gin.Context) {
 			return
 		}
 	}
+	network := strings.ToUpper(strings.TrimSpace(req.Network))
+	if network == "" {
+		if options := setting.CryptoNetworkOptions(); len(options) == 1 {
+			network = options[0]
+		}
+	}
+	if !setting.IsSupportedCryptoNetwork(network) {
+		common.ApiErrorT(c, "Unsupported payment network")
+		return
+	}
 	now := common.GetTimestamp()
 	tradeNo := subscriptionCryptomusPrefix + common.GetRandomString(20)
 	order := &model.SubscriptionOrder{
@@ -78,9 +89,9 @@ func RequestSubscriptionCryptomusPay(c *gin.Context) {
 		Amount:                 decimal.NewFromFloat(plan.PriceAmount).StringFixed(2),
 		Currency:               "USD",
 		OrderID:                tradeNo,
-		Network:                setting.CryptoNetwork,
+		Network:                network,
 		ToCurrency:             "USDT",
-		Currencies:             []cryptomus.Currency{{Currency: "USDT", Network: setting.CryptoNetwork}},
+		Currencies:             []cryptomus.Currency{{Currency: setting.CryptoCurrency, Network: network}},
 		URLCallback:            origin + "/api/cryptomus/webhook",
 		URLReturn:              origin + "/wallet",
 		URLSuccess:             origin + "/wallet",
@@ -98,7 +109,7 @@ func RequestSubscriptionCryptomusPay(c *gin.Context) {
 		"checkout_url": info.URL,
 		"amount_usd":   plan.PriceAmount,
 		"currency":     "USDT",
-		"network":      setting.CryptoNetwork,
+		"network":      network,
 		"expires_at":   now + 3600,
 	})
 }

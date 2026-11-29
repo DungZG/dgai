@@ -7606,6 +7606,10 @@
     "You have already checked in today": "You have already checked in today",
     "Daily check-in reward: {{credits}} credits": "Daily check-in reward: {{credits}} credits",
     "Your active plans and remaining quota": "Your active plans and remaining quota",
-    "No active subscription": "No active subscription"
+    "No active subscription": "No active subscription",
+    "Networks offered to customers": "Networks offered to customers",
+    "Comma separated, e.g. TRON,BSC,ETH": "Comma separated, e.g. TRON,BSC,ETH",
+    "Customers pick one of these chains at checkout. When empty, only the single network code above is offered.": "Customers pick one of these chains at checkout. When empty, only the single network code above is offered.",
+    "Unsupported payment network": "Unsupported payment network"
   }
 }

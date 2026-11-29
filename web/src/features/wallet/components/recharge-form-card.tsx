@@ -92,6 +92,8 @@ interface RechargeFormCardProps {
   waffoMinTopup?: number
   onWaffoMethodSelect?: (method: WaffoPayMethod, index: number) => void
   enableWaffoPancakeTopup?: boolean
+  cryptomusNetwork?: string
+  onCryptomusNetworkChange?: (network: string) => void
 }
 
 export function RechargeFormCard({
@@ -124,6 +126,8 @@ export function RechargeFormCard({
   waffoMinTopup,
   onWaffoMethodSelect,
   enableWaffoPancakeTopup,
+  cryptomusNetwork,
+  onCryptomusNetworkChange,
 }: RechargeFormCardProps) {
   const { t } = useTranslation()
   const [localAmount, setLocalAmount] = useState(topupAmount.toString())
@@ -184,6 +188,8 @@ export function RechargeFormCard({
   }
   const minTopup = getMinTopupAmount(topupInfo)
   const redemptionEnabled = topupInfo?.enable_redemption !== false
+  const cryptomusNetworks = topupInfo?.crypto_networks ?? []
+  const showNetworkPicker = cryptomusNetworks.length > 1
   const cryptomusButton = (
     <Button
       variant='outline'
@@ -198,13 +204,34 @@ export function RechargeFormCard({
     >
       {getPaymentIcon(PAYMENT_TYPES.CRYPTOMUS, 'h-4 w-4')}
       <span className='flex min-w-0 flex-col items-start gap-0.5'>
-        <span className='max-w-full truncate'>USDT</span>
+        <span className='max-w-full truncate'>
+          {topupInfo?.crypto_currency ?? 'USDT'}
+        </span>
         <span className='text-muted-foreground max-w-full truncate text-[11px] leading-4 font-normal'>
           {cryptomusDetail}
         </span>
       </span>
     </Button>
   )
+
+  // The chain changes the on-chain fee, so the customer picks it before paying.
+  const cryptomusNetworkPicker = showNetworkPicker ? (
+    <div className='flex flex-wrap items-center gap-2'>
+      <span className='text-muted-foreground text-xs'>{t('Network')}</span>
+      {cryptomusNetworks.map((network) => (
+        <Button
+          key={network}
+          type='button'
+          size='sm'
+          variant={cryptomusNetwork === network ? 'default' : 'outline'}
+          className='h-7 px-2.5 font-mono text-xs'
+          onClick={() => onCryptomusNetworkChange?.(network)}
+        >
+          {network}
+        </Button>
+      ))}
+    </div>
+  ) : null
 
   if (loading) {
     return (
@@ -502,6 +529,7 @@ export function RechargeFormCard({
                         </Tooltip>
                       </TooltipProvider>
                     ) : null}
+                    {cryptomusNetworkPicker}
                   </div>
                 ) : null}
                 {!hasStandardPaymentMethods &&

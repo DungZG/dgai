@@ -182,6 +182,10 @@ export interface TopupInfo {
   waffo_pancake_min_topup?: number
   /** Whether Cryptomus crypto top-up is enabled and fully configured */
   enable_crypto_topup?: boolean
+  /** Networks a customer may choose at checkout */
+  crypto_networks?: string[]
+  /** Coin bought through Cryptomus, e.g. USDT */
+  crypto_currency?: string
   /** Crypto invoice floor in USD */
   crypto_min_topup?: number
   /** Crypto invoice ceiling in USD */
@@ -267,6 +271,8 @@ export type CryptomusOrderResponse = ApiResponse<CryptomusOrder>
 /** Amount stays in the wallet display unit, like every other topup method. */
 export interface CryptomusPaymentRequest {
   amount: number
+  /** Chain the customer pays on; omitted when only one network is configured. */
+  network?: string
 }
 
 export interface PaymentRequest {
