@@ -7610,6 +7610,11 @@
     "Networks offered to customers": "Сети, доступные клиентам",
     "Comma separated, e.g. TRON,BSC,ETH": "Через запятую, например TRON,BSC,ETH",
     "Customers pick one of these chains at checkout. When empty, only the single network code above is offered.": "Клиент выбирает сеть при оплате. Пусто — предлагается только сеть выше.",
-    "Unsupported payment network": "Неподдерживаемая сеть оплаты"
+    "Unsupported payment network": "Неподдерживаемая сеть оплаты",
+    "Coin": "Монета",
+    "Coins and networks offered": "Доступные монеты и сети",
+    "Comma separated pairs, e.g. USDT:TRON,BNB:BSC,USDT:BSC": "Пары через запятую, например USDT:TRON,BNB:BSC,USDT:BSC",
+    "Each entry is COIN:NETWORK. This is the allow list; leave it empty to offer the single coin on every network above.": "Каждая запись — COIN:NETWORK. Это список разрешённых; пусто — одна монета во всех сетях выше.",
+    "Choose a coin and network": "Выберите монету и сеть"
   }
 }

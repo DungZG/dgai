@@ -184,6 +184,8 @@ export interface TopupInfo {
   enable_crypto_topup?: boolean
   /** Networks a customer may choose at checkout */
   crypto_networks?: string[]
+  /** Coin/network pairs a customer may buy */
+  crypto_currencies?: { currency: string; network: string }[]
   /** Coin bought through Cryptomus, e.g. USDT */
   crypto_currency?: string
   /** Crypto invoice floor in USD */
@@ -271,7 +273,9 @@ export type CryptomusOrderResponse = ApiResponse<CryptomusOrder>
 /** Amount stays in the wallet display unit, like every other topup method. */
 export interface CryptomusPaymentRequest {
   amount: number
-  /** Chain the customer pays on; omitted when only one network is configured. */
+  /** Coin the customer pays with, e.g. USDT or BNB. */
+  currency?: string
+  /** Chain the customer pays on; omitted when only one pair is configured. */
   network?: string
 }
 

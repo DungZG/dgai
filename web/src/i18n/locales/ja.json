@@ -7610,6 +7610,11 @@
     "Networks offered to customers": "顧客が選択できるネットワーク",
     "Comma separated, e.g. TRON,BSC,ETH": "カンマ区切り、例: TRON,BSC,ETH",
     "Customers pick one of these chains at checkout. When empty, only the single network code above is offered.": "顧客は決済時にチェーンを選びます。空欄なら上の単一ネットワークのみ提供します。",
-    "Unsupported payment network": "未対応の決済ネットワーク"
+    "Unsupported payment network": "未対応の決済ネットワーク",
+    "Coin": "コイン",
+    "Coins and networks offered": "提供するコインとネットワーク",
+    "Comma separated pairs, e.g. USDT:TRON,BNB:BSC,USDT:BSC": "カンマ区切りのペア、例: USDT:TRON,BNB:BSC,USDT:BSC",
+    "Each entry is COIN:NETWORK. This is the allow list; leave it empty to offer the single coin on every network above.": "各項目は COIN:NETWORK です。許可リストです。空欄なら上記すべてのネットワークで同一コインを提供します。",
+    "Choose a coin and network": "コインとネットワークを選択してください"
   }
 }

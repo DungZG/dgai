@@ -7610,6 +7610,11 @@
     "Networks offered to customers": "Mạng cho khách chọn",
     "Comma separated, e.g. TRON,BSC,ETH": "Cách nhau bằng dấu phẩy, ví dụ TRON,BSC,ETH",
     "Customers pick one of these chains at checkout. When empty, only the single network code above is offered.": "Khách chọn một mạng khi thanh toán. Để trống thì chỉ dùng mã mạng đơn ở trên.",
-    "Unsupported payment network": "Mạng thanh toán không được hỗ trợ"
+    "Unsupported payment network": "Mạng thanh toán không được hỗ trợ",
+    "Coin": "Coin",
+    "Coins and networks offered": "Coin và mạng cho phép",
+    "Comma separated pairs, e.g. USDT:TRON,BNB:BSC,USDT:BSC": "Các cặp cách nhau dấu phẩy, ví dụ USDT:TRON,BNB:BSC,USDT:BSC",
+    "Each entry is COIN:NETWORK. This is the allow list; leave it empty to offer the single coin on every network above.": "Mỗi mục là COIN:NETWORK. Đây là danh sách cho phép; để trống thì dùng một coin cho mọi mạng ở trên.",
+    "Choose a coin and network": "Chọn coin và mạng"
   }
 }

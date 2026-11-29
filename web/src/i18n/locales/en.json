@@ -7610,6 +7610,11 @@
     "Networks offered to customers": "Networks offered to customers",
     "Comma separated, e.g. TRON,BSC,ETH": "Comma separated, e.g. TRON,BSC,ETH",
     "Customers pick one of these chains at checkout. When empty, only the single network code above is offered.": "Customers pick one of these chains at checkout. When empty, only the single network code above is offered.",
-    "Unsupported payment network": "Unsupported payment network"
+    "Unsupported payment network": "Unsupported payment network",
+    "Coin": "Coin",
+    "Coins and networks offered": "Coins and networks offered",
+    "Comma separated pairs, e.g. USDT:TRON,BNB:BSC,USDT:BSC": "Comma separated pairs, e.g. USDT:TRON,BNB:BSC,USDT:BSC",
+    "Each entry is COIN:NETWORK. This is the allow list; leave it empty to offer the single coin on every network above.": "Each entry is COIN:NETWORK. This is the allow list; leave it empty to offer the single coin on every network above.",
+    "Choose a coin and network": "Choose a coin and network"
   }
 }

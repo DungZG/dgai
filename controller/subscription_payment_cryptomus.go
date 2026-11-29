@@ -7,7 +7,6 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/cryptomus"
-	"github.com/QuantumNous/new-api/setting"
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
 )
@@ -17,8 +16,9 @@ import (
 const subscriptionCryptomusPrefix = "SCRY"
 
 type SubscriptionCryptomusPayRequest struct {
-	PlanId  int    `json:"plan_id"`
-	Network string `json:"network"`
+	PlanId   int    `json:"plan_id"`
+	Network  string `json:"network"`
+	Currency string `json:"currency"`
 }
 
 // RequestSubscriptionCryptomusPay opens a USDT invoice that buys a plan
@@ -58,14 +58,9 @@ func RequestSubscriptionCryptomusPay(c *gin.Context) {
 			return
 		}
 	}
-	network := strings.ToUpper(strings.TrimSpace(req.Network))
-	if network == "" {
-		if options := setting.CryptoNetworkOptions(); len(options) == 1 {
-			network = options[0]
-		}
-	}
-	if !setting.IsSupportedCryptoNetwork(network) {
-		common.ApiErrorT(c, "Unsupported payment network")
+	currency, network, pairErr := resolveCryptoPair(req.Currency, req.Network)
+	if pairErr != nil {
+		common.ApiErrorT(c, pairErr.Error())
 		return
 	}
 	now := common.GetTimestamp()
@@ -90,8 +85,8 @@ func RequestSubscriptionCryptomusPay(c *gin.Context) {
 		Currency:               "USD",
 		OrderID:                tradeNo,
 		Network:                network,
-		ToCurrency:             "USDT",
-		Currencies:             []cryptomus.Currency{{Currency: setting.CryptoCurrency, Network: network}},
+		ToCurrency:             currency,
+		Currencies:             []cryptomus.Currency{{Currency: currency, Network: network}},
 		URLCallback:            origin + "/api/cryptomus/webhook",
 		URLReturn:              origin + "/wallet",
 		URLSuccess:             origin + "/wallet",
@@ -108,7 +103,7 @@ func RequestSubscriptionCryptomusPay(c *gin.Context) {
 		"trade_no":     tradeNo,
 		"checkout_url": info.URL,
 		"amount_usd":   plan.PriceAmount,
-		"currency":     "USDT",
+		"currency":     currency,
 		"network":      network,
 		"expires_at":   now + 3600,
 	})

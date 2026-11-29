@@ -152,8 +152,9 @@ export function Wallet(props: WalletProps) {
   }, [fetchUser])
 
   const cryptomus = useCryptomusPayment(handleCryptomusPaid)
-  // The chain the customer picked; empty means the backend's single default.
+  // The coin and chain the customer picked; empty means the backend's default.
   const [cryptomusNetwork, setCryptomusNetwork] = useState('')
+  const [cryptomusCurrency, setCryptomusCurrency] = useState('')
 
   useEffect(() => {
     if (props.initialShowHistory) {
@@ -267,7 +268,11 @@ export function Wallet(props: WalletProps) {
 
   // Creates the crypto order once; a failure is retried by the user, never here.
   const handleCryptomusConfirm = async () => {
-    await cryptomus.createPayment(topupAmount, cryptomusNetwork || undefined)
+    await cryptomus.createPayment(
+      topupAmount,
+      cryptomusNetwork || undefined,
+      cryptomusCurrency || undefined
+    )
   }
 
   // Handle redemption
@@ -371,6 +376,8 @@ export function Wallet(props: WalletProps) {
                   onPaymentMethodSelect={handlePaymentMethodSelect}
                   cryptomusNetwork={cryptomusNetwork}
                   onCryptomusNetworkChange={setCryptomusNetwork}
+                  cryptomusCurrency={cryptomusCurrency}
+                  onCryptomusCurrencyChange={setCryptomusCurrency}
                   paymentLoading={paymentLoading}
                   redemptionCode={redemptionCode}
                   onRedemptionCodeChange={setRedemptionCode}

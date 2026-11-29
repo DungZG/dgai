@@ -1,6 +1,10 @@
 package setting
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/QuantumNous/new-api/common"
+)
 
 var (
 	CryptoEnabled          = false
@@ -14,8 +18,12 @@ var (
 	// CryptoCurrency is the coin bought through Cryptomus. USDT is the default
 	// because its fee is the lowest on the chains Cryptomus settles.
 	CryptoCurrency = "USDT"
-	CryptoMinTopUp = 10
-	CryptoMaxTopUp = 100
+	// CryptoCurrenciesOptionKey holds "COIN:NETWORK" pairs the customer may buy,
+	// e.g. "USDT:TRON,BNB:BSC,USDT:BSC". Empty means CryptoCurrency on every
+	// allowed network.
+	CryptoCurrenciesOptionKey = "CryptoCurrencies"
+	CryptoMinTopUp            = 10
+	CryptoMaxTopUp            = 100
 )
 
 // splitCryptoNetworks parses the comma-separated network list an administrator
@@ -69,6 +77,64 @@ func IsSupportedCryptoNetwork(network string) bool {
 	}
 	for _, allowed := range CryptoNetworkOptions() {
 		if allowed == network {
+			return true
+		}
+	}
+	return false
+}
+
+// CryptoCurrencyOption is one coin a customer may buy on a given chain. The
+// coin and the network are separate fields because a chain can settle several
+// coins (BSC carries BNB, USDT, ETH...) and one coin lives on several chains.
+type CryptoCurrencyOption struct {
+	Currency string `json:"currency"`
+	Network  string `json:"network"`
+}
+
+// CryptoCurrencies parses the "COIN:NETWORK" option list. Empty falls back to
+// CryptoCurrency on every allowed network, which is the USDT-only behaviour of
+// earlier releases.
+func CryptoCurrencies() []CryptoCurrencyOption {
+	raw := strings.TrimSpace(common.OptionMap[CryptoCurrenciesOptionKey])
+	networks := CryptoNetworkOptions()
+	options := make([]CryptoCurrencyOption, 0, len(networks))
+	seen := make(map[string]struct{}, len(networks))
+	if raw == "" {
+		currency := NormalizeCryptoCurrency(CryptoCurrency)
+		for _, network := range networks {
+			key := currency + ":" + network
+			seen[key] = struct{}{}
+			options = append(options, CryptoCurrencyOption{Currency: currency, Network: network})
+		}
+		return options
+	}
+	for _, entry := range strings.Split(raw, ",") {
+		parts := strings.Split(strings.TrimSpace(entry), ":")
+		if len(parts) != 2 {
+			continue
+		}
+		currency := strings.ToUpper(strings.TrimSpace(parts[0]))
+		network := strings.ToUpper(strings.TrimSpace(parts[1]))
+		if currency == "" || network == "" || !IsSupportedCryptoNetwork(network) {
+			continue
+		}
+		key := currency + ":" + network
+		if _, duplicate := seen[key]; duplicate {
+			continue
+		}
+		seen[key] = struct{}{}
+		options = append(options, CryptoCurrencyOption{Currency: currency, Network: network})
+	}
+	return options
+}
+
+// IsSupportedCryptoPair reports whether a customer-chosen coin/network pair is
+// on the allow list; anything else must be refused before reaching Cryptomus.
+func IsSupportedCryptoPair(currency, network string) bool {
+	currency = strings.ToUpper(strings.TrimSpace(currency))
+	network = strings.ToUpper(strings.TrimSpace(network))
+	for _, option := range CryptoCurrencies() {
+		if option.Currency == currency && option.Network == network {
 			return true
 		}
 	}

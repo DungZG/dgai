@@ -56,6 +56,26 @@ func cryptoAmount(amount int64) (int, string, error) {
 	}
 	return quota, usd.String(), nil
 }
+
+// resolveCryptoPair turns the customer's coin/network choice into an allow-listed
+// pair. An empty choice falls back to the only configured option, which keeps a
+// single-network deployment working without the picker.
+func resolveCryptoPair(currency, network string) (string, string, error) {
+	currency = strings.ToUpper(strings.TrimSpace(currency))
+	network = strings.ToUpper(strings.TrimSpace(network))
+	options := setting.CryptoCurrencies()
+	if currency == "" || network == "" {
+		if len(options) != 1 {
+			return "", "", common.NewMessage("Choose a coin and network")
+		}
+		return options[0].Currency, options[0].Network, nil
+	}
+	if !setting.IsSupportedCryptoPair(currency, network) {
+		return "", "", common.NewMessage("Unsupported payment network")
+	}
+	return currency, network, nil
+}
+
 func cryptoResponse(payment *model.CryptoPayment) gin.H {
 	return gin.H{"trade_no": payment.TradeNo, "status": payment.Status, "provider_status": payment.ProviderStatus, "checkout_url": payment.CheckoutURL, "amount_usd": payment.AmountUSD, "currency": "USDT", "network": payment.Network, "base_quota": payment.BaseQuota, "bonus_quota": payment.BonusQuota, "expires_at": payment.ExpiresAt, "needs_review": payment.NeedsReview}
 }
@@ -65,23 +85,19 @@ func RequestCryptomusPay(c *gin.Context) {
 		return
 	}
 	var request struct {
-		Amount  int64  `json:"amount"`
-		Network string `json:"network"`
+		Amount   int64  `json:"amount"`
+		Network  string `json:"network"`
+		Currency string `json:"currency"`
 	}
 	if c.ShouldBindJSON(&request) != nil {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	// The customer picks the chain; a network outside the allow list is refused
-	// rather than forwarded, so an unknown value cannot reach Cryptomus.
-	network := strings.ToUpper(strings.TrimSpace(request.Network))
-	if network == "" {
-		if options := setting.CryptoNetworkOptions(); len(options) == 1 {
-			network = options[0]
-		}
-	}
-	if !setting.IsSupportedCryptoNetwork(network) {
-		common.ApiErrorT(c, "Unsupported payment network")
+	// The customer picks a coin and a chain; a pair outside the allow list is
+	// refused rather than forwarded, so an unknown value cannot reach Cryptomus.
+	currency, network, pairErr := resolveCryptoPair(request.Currency, request.Network)
+	if pairErr != nil {
+		common.ApiErrorT(c, pairErr.Error())
 		return
 	}
 	quota, usd, err := cryptoAmount(request.Amount)
@@ -103,14 +119,14 @@ func RequestCryptomusPay(c *gin.Context) {
 	tradeNo := "CRY" + common.GetRandomString(29)
 	money, _ := decimal.RequireFromString(usd).Float64()
 	order := &model.TopUp{UserId: c.GetInt("id"), Amount: request.Amount, Money: money, TradeNo: tradeNo, PaymentMethod: model.PaymentMethodCryptomus, PaymentProvider: model.PaymentProviderCryptomus, CreateTime: now, Status: common.TopUpStatusPending}
-	payment := &model.CryptoPayment{TradeNo: tradeNo, UserId: c.GetInt("id"), AmountUSD: usd, BaseQuota: quota, BonusQuota: bonus, Network: network, Currency: setting.CryptoCurrency, ExpiresAt: now + 3600, NextCheckAt: now + 60, CreateTime: now}
+	payment := &model.CryptoPayment{TradeNo: tradeNo, UserId: c.GetInt("id"), AmountUSD: usd, BaseQuota: quota, BonusQuota: bonus, Network: network, Currency: currency, ExpiresAt: now + 3600, NextCheckAt: now + 60, CreateTime: now}
 	if model.CreateCryptoTopUp(order, payment) != nil {
 		common.ApiErrorT(c, "Failed to create order")
 		return
 	}
 	origin := cryptoOrigin()
 	client := cryptoClient()
-	info, err := client.Create(c.Request.Context(), cryptomus.CreateRequest{Amount: usd, Currency: "USD", OrderID: tradeNo, Network: network, ToCurrency: setting.CryptoCurrency, Currencies: []cryptomus.Currency{{Currency: setting.CryptoCurrency, Network: network}}, URLCallback: origin + "/api/cryptomus/webhook", URLReturn: origin + "/wallet", URLSuccess: origin + "/wallet", Lifetime: 3600, IsPaymentMultiple: true, AccuracyPaymentPercent: cryptomus.SettlementTolerancePercent})
+	info, err := client.Create(c.Request.Context(), cryptomus.CreateRequest{Amount: usd, Currency: "USD", OrderID: tradeNo, Network: network, ToCurrency: currency, Currencies: []cryptomus.Currency{{Currency: currency, Network: network}}, URLCallback: origin + "/api/cryptomus/webhook", URLReturn: origin + "/wallet", URLSuccess: origin + "/wallet", Lifetime: 3600, IsPaymentMultiple: true, AccuracyPaymentPercent: cryptomus.SettlementTolerancePercent})
 	if err != nil {
 		info, err = client.Info(c.Request.Context(), tradeNo)
 	}

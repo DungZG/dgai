@@ -37,6 +37,7 @@ const initial: CryptomusSettingsValues = {
   CryptomusPaymentAPIKeyConfigured: false,
   CryptoNetwork: '',
   CryptoNetworks: '',
+  CryptoCurrencies: '',
   CryptoMinTopUp: 10,
   CryptoMaxTopUp: 100,
 }

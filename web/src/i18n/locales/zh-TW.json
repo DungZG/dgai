@@ -7610,6 +7610,11 @@
     "Networks offered to customers": "允許客戶選擇的網路",
     "Comma separated, e.g. TRON,BSC,ETH": "以逗號分隔，例如 TRON,BSC,ETH",
     "Customers pick one of these chains at checkout. When empty, only the single network code above is offered.": "客戶在結帳時選擇其中一條鏈。留空時只提供上方的單一網路。",
-    "Unsupported payment network": "不支援的支付網路"
+    "Unsupported payment network": "不支援的支付網路",
+    "Coin": "幣種",
+    "Coins and networks offered": "允許的幣種與網路",
+    "Comma separated pairs, e.g. USDT:TRON,BNB:BSC,USDT:BSC": "以逗號分隔，例如 USDT:TRON,BNB:BSC,USDT:BSC",
+    "Each entry is COIN:NETWORK. This is the allow list; leave it empty to offer the single coin on every network above.": "每項為 COIN:NETWORK，即允許清單；留空則在上方所有網路提供同一幣種。",
+    "Choose a coin and network": "請選擇幣種和網路"
   }
 }

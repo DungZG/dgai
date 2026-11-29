@@ -48,8 +48,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useStatus } from '@/hooks/use-status'
 import { getPaymentErrorTranslation } from '@/features/wallet/lib/payment'
+import { useStatus } from '@/hooks/use-status'
 import { handleServerError } from '@/lib/handle-server-error'
 import { cn } from '@/lib/utils'
 
@@ -109,133 +109,134 @@ function isHttpOriginUrl(value: string) {
   }
 }
 
-const paymentSchema = z.object({
-  PayAddress: z.string().refine((value) => {
-    const trimmed = value.trim()
-    if (!trimmed) return true
-    return /^https?:\/\//.test(trimmed)
-  }, 'Provide a valid callback URL starting with http:// or https://'),
-  EpayId: z.string(),
-  EpayKey: z.string(),
-  Price: z.coerce.number().min(0),
-  MinTopUp: z.coerce.number().min(0),
-  CustomCallbackAddress: z
-    .string()
-    .refine(
-      isHttpOriginUrl,
-      'Enter only a top-level callback domain, for example https://api.example.com, without any path.'
-    ),
-  PayMethods: z.string().superRefine((value, ctx) => {
-    const error = getJsonError(value)
-    if (error) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: error,
-      })
-    }
-  }),
-  AmountOptions: z.string().superRefine((value, ctx) => {
-    const error = getJsonError(value, (parsed) => Array.isArray(parsed))
-    if (error) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: error,
-      })
-    }
-  }),
-  TopUpBonusTiers: z.string().superRefine((value, ctx) => {
-    const error = value.trim()
-      ? getJsonError(
-          value,
-          (parsed) =>
-            Array.isArray(parsed) &&
-            parsed.every(
-              (item, index) =>
-                item !== null &&
-                typeof item === 'object' &&
-                typeof item.min_amount_usd === 'number' &&
-                Number.isFinite(item.min_amount_usd) &&
-                item.min_amount_usd > 0 &&
-                typeof item.percent === 'number' &&
-                Number.isFinite(item.percent) &&
-                item.percent >= 0 &&
-                item.percent <= 100 &&
-                (index === 0 ||
-                  item.min_amount_usd > parsed[index - 1].min_amount_usd)
-            )
-        )
-      : 'JSON structure is invalid'
-    if (error) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: error })
-    }
-  }),
-  ReferralCommissionPercent: z.coerce.number().min(0).max(100),
-  SignupBonusMinTopUp: z.coerce.number().min(0),
-  AmountDiscount: z.string().superRefine((value, ctx) => {
-    const error = getJsonError(
-      value,
-      (parsed) =>
-        !!parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-    )
-    if (error) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: error,
-      })
-    }
-  }),
-  StripeApiSecret: z.string(),
-  StripeWebhookSecret: z.string(),
-  StripePriceId: z.string(),
-  StripeUnitPrice: z.coerce.number().min(0),
-  StripeMinTopUp: z.coerce.number().min(0),
-  StripePromotionCodesEnabled: z.boolean(),
-  CreemApiKey: z.string(),
-  CreemWebhookSecret: z.string(),
-  CreemTestMode: z.boolean(),
-  CreemProducts: z.string().superRefine((value, ctx) => {
-    const error = getJsonError(value, (parsed) => Array.isArray(parsed))
-    if (error) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: error,
-      })
-    }
-  }),
-  WaffoEnabled: z.boolean(),
-  WaffoApiKey: z.string(),
-  WaffoPrivateKey: z.string(),
-  WaffoPublicCert: z.string(),
-  WaffoSandboxPublicCert: z.string(),
-  WaffoSandboxApiKey: z.string(),
-  WaffoSandboxPrivateKey: z.string(),
-  WaffoSandbox: z.boolean(),
-  WaffoMerchantId: z.string(),
-  WaffoCurrency: z.string(),
-  WaffoUnitPrice: z.coerce.number().min(0),
-  WaffoMinTopUp: z.coerce.number().min(1),
-  WaffoNotifyUrl: z.string(),
-  WaffoReturnUrl: z.string(),
-  WaffoPancakeMerchantID: z.string(),
-  WaffoPancakePrivateKey: z.string(),
-  WaffoPancakeReturnURL: z.string(),
-  VietQREnabled: z.boolean(),
-  VietQRBankCode: z.string(),
-  VietQRBankAccount: z.string(),
-  VietQRAccountName: z.string(),
-  VietQRUsername: z.string(),
-  VietQRPassword: z.string(),
-  VietQRSyncUsername: z.string(),
-  VietQRSyncPassword: z.string(),
-  VietQRSyncSecretKey: z.string(),
-  VietQRSandbox: z.boolean(),
-  VietQRVNDRate: z.coerce.number().min(0),
-  VietQRMinTopUp: z.coerce.number().min(1),
-  VietQRAPIBaseURL: z.string(),
-  SePayEnabled: z.boolean(),
-  SePayMerchantID: z.string(),
-  SePaySecretKey: z.string(),
-})
+const paymentSchema = z
+  .object({
+    PayAddress: z.string().refine((value) => {
+      const trimmed = value.trim()
+      if (!trimmed) return true
+      return /^https?:\/\//.test(trimmed)
+    }, 'Provide a valid callback URL starting with http:// or https://'),
+    EpayId: z.string(),
+    EpayKey: z.string(),
+    Price: z.coerce.number().min(0),
+    MinTopUp: z.coerce.number().min(0),
+    CustomCallbackAddress: z
+      .string()
+      .refine(
+        isHttpOriginUrl,
+        'Enter only a top-level callback domain, for example https://api.example.com, without any path.'
+      ),
+    PayMethods: z.string().superRefine((value, ctx) => {
+      const error = getJsonError(value)
+      if (error) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: error,
+        })
+      }
+    }),
+    AmountOptions: z.string().superRefine((value, ctx) => {
+      const error = getJsonError(value, (parsed) => Array.isArray(parsed))
+      if (error) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: error,
+        })
+      }
+    }),
+    TopUpBonusTiers: z.string().superRefine((value, ctx) => {
+      const error = value.trim()
+        ? getJsonError(
+            value,
+            (parsed) =>
+              Array.isArray(parsed) &&
+              parsed.every(
+                (item, index) =>
+                  item !== null &&
+                  typeof item === 'object' &&
+                  typeof item.min_amount_usd === 'number' &&
+                  Number.isFinite(item.min_amount_usd) &&
+                  item.min_amount_usd > 0 &&
+                  typeof item.percent === 'number' &&
+                  Number.isFinite(item.percent) &&
+                  item.percent >= 0 &&
+                  item.percent <= 100 &&
+                  (index === 0 ||
+                    item.min_amount_usd > parsed[index - 1].min_amount_usd)
+              )
+          )
+        : 'JSON structure is invalid'
+      if (error) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: error })
+      }
+    }),
+    ReferralCommissionPercent: z.coerce.number().min(0).max(100),
+    SignupBonusMinTopUp: z.coerce.number().min(0),
+    AmountDiscount: z.string().superRefine((value, ctx) => {
+      const error = getJsonError(
+        value,
+        (parsed) =>
+          !!parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      )
+      if (error) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: error,
+        })
+      }
+    }),
+    StripeApiSecret: z.string(),
+    StripeWebhookSecret: z.string(),
+    StripePriceId: z.string(),
+    StripeUnitPrice: z.coerce.number().min(0),
+    StripeMinTopUp: z.coerce.number().min(0),
+    StripePromotionCodesEnabled: z.boolean(),
+    CreemApiKey: z.string(),
+    CreemWebhookSecret: z.string(),
+    CreemTestMode: z.boolean(),
+    CreemProducts: z.string().superRefine((value, ctx) => {
+      const error = getJsonError(value, (parsed) => Array.isArray(parsed))
+      if (error) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: error,
+        })
+      }
+    }),
+    WaffoEnabled: z.boolean(),
+    WaffoApiKey: z.string(),
+    WaffoPrivateKey: z.string(),
+    WaffoPublicCert: z.string(),
+    WaffoSandboxPublicCert: z.string(),
+    WaffoSandboxApiKey: z.string(),
+    WaffoSandboxPrivateKey: z.string(),
+    WaffoSandbox: z.boolean(),
+    WaffoMerchantId: z.string(),
+    WaffoCurrency: z.string(),
+    WaffoUnitPrice: z.coerce.number().min(0),
+    WaffoMinTopUp: z.coerce.number().min(1),
+    WaffoNotifyUrl: z.string(),
+    WaffoReturnUrl: z.string(),
+    WaffoPancakeMerchantID: z.string(),
+    WaffoPancakePrivateKey: z.string(),
+    WaffoPancakeReturnURL: z.string(),
+    VietQREnabled: z.boolean(),
+    VietQRBankCode: z.string(),
+    VietQRBankAccount: z.string(),
+    VietQRAccountName: z.string(),
+    VietQRUsername: z.string(),
+    VietQRPassword: z.string(),
+    VietQRSyncUsername: z.string(),
+    VietQRSyncPassword: z.string(),
+    VietQRSyncSecretKey: z.string(),
+    VietQRSandbox: z.boolean(),
+    VietQRVNDRate: z.coerce.number().min(0),
+    VietQRMinTopUp: z.coerce.number().min(1),
+    VietQRAPIBaseURL: z.string(),
+    SePayEnabled: z.boolean(),
+    SePayMerchantID: z.string(),
+    SePaySecretKey: z.string(),
+  })
   .extend(cryptomusSettingsShape)
   .superRefine(refineCryptomusSettings)
 
@@ -1085,6 +1086,7 @@ export function PaymentSettingsSection({
       currentFormValues.CryptomusPaymentAPIKeyConfigured,
     CryptoNetwork: currentFormValues.CryptoNetwork,
     CryptoNetworks: currentFormValues.CryptoNetworks,
+    CryptoCurrencies: currentFormValues.CryptoCurrencies,
     CryptoMinTopUp: currentFormValues.CryptoMinTopUp,
     CryptoMaxTopUp: currentFormValues.CryptoMaxTopUp,
   }
@@ -2014,7 +2016,10 @@ export function PaymentSettingsSection({
               />
             </TabsContent>
 
-            <TabsContent value='cryptomus' className={paymentTabContentClassName}>
+            <TabsContent
+              value='cryptomus'
+              className={paymentTabContentClassName}
+            >
               <div className='space-y-4'>
                 <div>
                   <h3 className='text-lg font-medium'>
@@ -2152,7 +2157,9 @@ export function PaymentSettingsSection({
                     name='CryptoNetworks'
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>{t('Networks offered to customers')}</FormLabel>
+                        <FormLabel>
+                          {t('Networks offered to customers')}
+                        </FormLabel>
                         <FormControl>
                           <Input
                             placeholder={t(
@@ -2175,10 +2182,36 @@ export function PaymentSettingsSection({
                     )}
                   />
 
+                  <FormField
+                    control={form.control}
+                    name='CryptoCurrencies'
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('Coins and networks offered')}</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder={t(
+                              'Comma separated pairs, e.g. USDT:TRON,BNB:BSC,USDT:BSC'
+                            )}
+                            autoComplete='off'
+                            {...field}
+                            onChange={(event) =>
+                              field.onChange(event.target.value)
+                            }
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          {t(
+                            'Each entry is COIN:NETWORK. This is the allow list; leave it empty to offer the single coin on every network above.'
+                          )}
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
                   <div className='grid gap-1.5'>
-                    <Label htmlFor='cryptomus-currency'>
-                      {t('Token')}
-                    </Label>
+                    <Label htmlFor='cryptomus-currency'>{t('Token')}</Label>
                     <Input id='cryptomus-currency' value='USDT' readOnly />
                     <p className='text-muted-foreground text-sm'>
                       {t('Only USDT is supported in this version.')}
@@ -2239,9 +2272,7 @@ export function PaymentSettingsSection({
                 </div>
 
                 <div className='grid gap-1.5'>
-                  <Label htmlFor='cryptomus-webhook'>
-                    {t('Webhook URL')}
-                  </Label>
+                  <Label htmlFor='cryptomus-webhook'>{t('Webhook URL')}</Label>
                   <div className='flex gap-2'>
                     <Input
                       id='cryptomus-webhook'

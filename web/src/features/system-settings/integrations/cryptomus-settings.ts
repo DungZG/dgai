@@ -27,6 +27,7 @@ export interface CryptomusSettingsValues {
   CryptomusPaymentAPIKeyConfigured: boolean
   CryptoNetwork: string
   CryptoNetworks: string
+  CryptoCurrencies: string
   CryptoMinTopUp: number
   CryptoMaxTopUp: number
 }
@@ -44,6 +45,7 @@ export const cryptomusSettingsShape = {
   CryptomusPaymentAPIKeyConfigured: z.boolean(),
   CryptoNetwork: z.string(),
   CryptoNetworks: z.string(),
+  CryptoCurrencies: z.string(),
   CryptoMinTopUp: amount,
   CryptoMaxTopUp: amount,
 }
@@ -122,6 +124,11 @@ export function buildCryptomusUpdates(
   const networks = values.CryptoNetworks.trim()
   if (networks !== initial.CryptoNetworks.trim()) {
     updates.push({ key: 'CryptoNetworks', value: networks })
+  }
+
+  const currencies = values.CryptoCurrencies.trim()
+  if (currencies !== initial.CryptoCurrencies.trim()) {
+    updates.push({ key: 'CryptoCurrencies', value: currencies })
   }
 
   if (values.CryptoMinTopUp !== initial.CryptoMinTopUp) {

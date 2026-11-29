@@ -213,6 +213,7 @@ const BILLING_SECTIONS = [
             settings.CryptomusPaymentAPIKeyConfigured ?? false,
           CryptoNetwork: settings.CryptoNetwork ?? '',
           CryptoNetworks: settings.CryptoNetworks ?? '',
+          CryptoCurrencies: settings.CryptoCurrencies ?? '',
           CryptoMinTopUp: settings.CryptoMinTopUp ?? 10,
           CryptoMaxTopUp: settings.CryptoMaxTopUp ?? 100,
         }}

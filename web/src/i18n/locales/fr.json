@@ -7610,6 +7610,11 @@
     "Networks offered to customers": "Réseaux proposés aux clients",
     "Comma separated, e.g. TRON,BSC,ETH": "Séparés par des virgules, ex. TRON,BSC,ETH",
     "Customers pick one of these chains at checkout. When empty, only the single network code above is offered.": "Les clients choisissent une chaîne au paiement. Vide : seul le réseau unique ci-dessus est proposé.",
-    "Unsupported payment network": "Réseau de paiement non pris en charge"
+    "Unsupported payment network": "Réseau de paiement non pris en charge",
+    "Coin": "Jeton",
+    "Coins and networks offered": "Jetons et réseaux proposés",
+    "Comma separated pairs, e.g. USDT:TRON,BNB:BSC,USDT:BSC": "Paires séparées par des virgules, ex. USDT:TRON,BNB:BSC,USDT:BSC",
+    "Each entry is COIN:NETWORK. This is the allow list; leave it empty to offer the single coin on every network above.": "Chaque entrée est COIN:NETWORK. C'est la liste autorisée ; vide : le même jeton sur tous les réseaux ci-dessus.",
+    "Choose a coin and network": "Choisissez un jeton et un réseau"
   }
 }

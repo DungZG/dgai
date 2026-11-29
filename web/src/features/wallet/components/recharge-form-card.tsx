@@ -94,6 +94,8 @@ interface RechargeFormCardProps {
   enableWaffoPancakeTopup?: boolean
   cryptomusNetwork?: string
   onCryptomusNetworkChange?: (network: string) => void
+  cryptomusCurrency?: string
+  onCryptomusCurrencyChange?: (currency: string) => void
 }
 
 export function RechargeFormCard({
@@ -128,6 +130,8 @@ export function RechargeFormCard({
   enableWaffoPancakeTopup,
   cryptomusNetwork,
   onCryptomusNetworkChange,
+  cryptomusCurrency,
+  onCryptomusCurrencyChange,
 }: RechargeFormCardProps) {
   const { t } = useTranslation()
   const [localAmount, setLocalAmount] = useState(topupAmount.toString())
@@ -188,8 +192,20 @@ export function RechargeFormCard({
   }
   const minTopup = getMinTopupAmount(topupInfo)
   const redemptionEnabled = topupInfo?.enable_redemption !== false
-  const cryptomusNetworks = topupInfo?.crypto_networks ?? []
-  const showNetworkPicker = cryptomusNetworks.length > 1
+  // A chain carries several coins, so the two are picked separately. The pair
+  // list is what the backend accepts; when it is absent the old single-coin
+  // behaviour applies and no picker is shown.
+  const cryptomusPairs = topupInfo?.crypto_currencies ?? []
+  const cryptomusCoins = [...new Set(cryptomusPairs.map((p) => p.currency))]
+  const availableNetworks = [
+    ...new Set(
+      cryptomusPairs
+        .filter((p) => !cryptomusCurrency || p.currency === cryptomusCurrency)
+        .map((p) => p.network)
+    ),
+  ]
+  const showCoinPicker = cryptomusCoins.length > 1
+  const showNetworkPicker = availableNetworks.length > 1
   const cryptomusButton = (
     <Button
       variant='outline'
@@ -214,11 +230,30 @@ export function RechargeFormCard({
     </Button>
   )
 
-  // The chain changes the on-chain fee, so the customer picks it before paying.
+  // The coin and the chain each change what the customer pays in and the
+  // on-chain fee, so both are chosen before paying.
+  const cryptomusCoinPicker = showCoinPicker ? (
+    <div className='flex flex-wrap items-center gap-2'>
+      <span className='text-muted-foreground text-xs'>{t('Coin')}</span>
+      {cryptomusCoins.map((coin) => (
+        <Button
+          key={coin}
+          type='button'
+          size='sm'
+          variant={cryptomusCurrency === coin ? 'default' : 'outline'}
+          className='h-7 px-2.5 font-mono text-xs'
+          onClick={() => onCryptomusCurrencyChange?.(coin)}
+        >
+          {coin}
+        </Button>
+      ))}
+    </div>
+  ) : null
+
   const cryptomusNetworkPicker = showNetworkPicker ? (
     <div className='flex flex-wrap items-center gap-2'>
       <span className='text-muted-foreground text-xs'>{t('Network')}</span>
-      {cryptomusNetworks.map((network) => (
+      {availableNetworks.map((network) => (
         <Button
           key={network}
           type='button'
@@ -529,6 +564,7 @@ export function RechargeFormCard({
                         </Tooltip>
                       </TooltipProvider>
                     ) : null}
+                    {cryptomusCoinPicker}
                     {cryptomusNetworkPicker}
                   </div>
                 ) : null}
