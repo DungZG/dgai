@@ -82,6 +82,7 @@ func StartTelegramBot() {
 	}
 	common.SysLog(common.LogText("Telegram bot polling started"))
 	activeTelegramBot = bot
+	go bot.setTelegramAvatar()
 	go bot.run()
 }
 
@@ -229,13 +230,32 @@ func (bot *telegramBot) handlePrivateMessage(message *telegramMessage) error {
 		}
 		quota, err := model.Redeem(args, user.Id)
 		if err != nil {
-			return bot.sendMessage(message.Chat.ID, "Đổi mã thất bại. Kiểm tra mã hoặc thử lại sau.")
+			// Mirrors the web flow: a published promotion code is tried after the
+			// single-use redemption codes and reports the same generic failure.
+			promoQuota, promoErr := model.RedeemPromoCode(args, user.Id)
+			if promoErr != nil {
+				return bot.sendMessage(message.Chat.ID, "Đổi mã thất bại. Kiểm tra mã hoặc thử lại sau.")
+			}
+			quota = promoQuota
 		}
 		return bot.sendMessage(message.Chat.ID, "Đổi mã thành công. Đã cộng "+logger.FormatQuota(quota)+" vào số dư.")
 	case "models":
 		return bot.showModels(message.Chat.ID, 0, message.From)
-	case "plans":
-		return bot.showPlans(message.Chat.ID, 0, message.From)
+	case "shop", "buy", "plans":
+		return bot.showShopMenu(message.Chat.ID, 0, message.From)
+	case "orders":
+		return bot.showMyOrders(message.Chat.ID, 0, message.From)
+	case "baohanh", "warranty":
+		return bot.sendCard(message.Chat.ID, `🆘 <b>Báo lỗi và bảo hành</b>
+
+Gửi mã đơn và mô tả lỗi theo cú pháp:
+<code>/support Mã đơn + mô tả lỗi</code>
+
+Ví dụ: <code>/support 100$ API Claude - lỗi 401 khi gọi model</code>`, keyboard(
+			[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
+		))
+	case "checkin", "daily":
+		return bot.doCheckin(message.Chat.ID, message.From)
 	case "id":
 		if message.From == nil {
 			return nil

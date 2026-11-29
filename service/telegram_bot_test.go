@@ -1,17 +1,23 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/oauth"
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/glebarez/sqlite"
@@ -261,6 +267,16 @@ func TestTopUpBonusPercent(t *testing.T) {
 	assert.Equal(t, 0.0, topUpBonusPercent(5))
 }
 
+func TestPlanPriceLabelShowsVNDForUSDPlans(t *testing.T) {
+	previousRate := setting.VietQRVNDRate
+	setting.VietQRVNDRate = 26500
+	t.Cleanup(func() { setting.VietQRVNDRate = previousRate })
+
+	assert.Equal(t, "$10.00 (~265.000 ₫)", planPriceLabel(model.SubscriptionPlan{Title: "API CLAUDE", PriceAmount: 10, Currency: "USD"}))
+	assert.Equal(t, "$1.00 (~26.500 ₫)", planPriceLabel(model.SubscriptionPlan{Title: "API CLAUDE", PriceAmount: 1, Currency: "usd"}))
+	assert.Equal(t, "€10.00", planPriceLabel(model.SubscriptionPlan{Title: "Gói", PriceAmount: 10, Currency: "EUR"}))
+}
+
 func TestFormatPlanDetail(t *testing.T) {
 	previousQuotaPerUnit := common.QuotaPerUnit
 	common.QuotaPerUnit = 500000
@@ -369,6 +385,162 @@ func TestBuyPlanWithBalance(t *testing.T) {
 	var count int64
 	require.NoError(t, db.Model(&model.UserSubscription{}).Where("user_id = ?", user.Id).Count(&count).Error)
 	assert.EqualValues(t, 1, count)
+}
+
+func TestModelStatusHidesInternalGroupName(t *testing.T) {
+	pricing := []model.Pricing{
+		{ModelName: "sol", ModelRatio: 1, CompletionRatio: 2, EnableGroup: []string{"plus"}},
+	}
+	text := formatModelStatus(pricing, nil, "plus", 3)
+	assert.Contains(t, text, "nhóm <code>default</code>")
+	assert.NotContains(t, text, "plus")
+}
+
+func TestPlanDetailHidesInternalGroupName(t *testing.T) {
+	plan := model.SubscriptionPlan{
+		Title:         "Pro",
+		PriceAmount:   20,
+		Currency:      "USD",
+		DurationUnit:  "month",
+		DurationValue: 1,
+		UpgradeGroup:  "plus",
+	}
+	plan.NormalizeDefaults()
+	text := formatPlanDetail(plan)
+	assert.Contains(t, text, "<code>default</code>")
+	assert.NotContains(t, text, "<code>plus</code>")
+}
+
+func TestEncodeAvatarJPEGRejectsInvalidData(t *testing.T) {
+	_, err := encodeAvatarJPEG([]byte("not an image"))
+	require.Error(t, err)
+}
+
+func TestReadAvatarSourceUsesExplicitPath(t *testing.T) {
+	previous := system_setting.ServerAddress
+	t.Cleanup(func() { system_setting.ServerAddress = previous })
+	path := filepath.Join(t.TempDir(), "avatar.png")
+	require.NoError(t, os.WriteFile(path, testPNG(t), 0o600))
+	t.Setenv("DGAI_TELEGRAM_AVATAR_PATH", path)
+
+	raw, source, err := readAvatarSource()
+	require.NoError(t, err)
+	assert.Equal(t, path, source)
+	assert.NotEmpty(t, raw)
+}
+
+func TestReadAvatarSourceFetchesSiteLogo(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/logo.png" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(testPNG(t))
+	}))
+	defer server.Close()
+
+	previous := system_setting.ServerAddress
+	system_setting.ServerAddress = server.URL
+	t.Cleanup(func() { system_setting.ServerAddress = previous })
+	t.Setenv("DGAI_TELEGRAM_AVATAR_PATH", "")
+
+	raw, source, err := readAvatarSource()
+	require.NoError(t, err)
+	assert.Equal(t, server.URL+"/logo.png", source)
+	jpeg, err := encodeAvatarJPEG(raw)
+	require.NoError(t, err)
+	assert.Equal(t, []byte{0xFF, 0xD8}, jpeg[:2])
+}
+
+// testPNG renders the smallest useful PNG (a single pixel) so the avatar paths
+// exercise real decoding instead of a stub.
+func testPNG(t *testing.T) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	require.NoError(t, png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 2, 2))))
+	return buf.Bytes()
+}
+
+func TestTelegramShopGroupsPlansByFamily(t *testing.T) {
+	previousDB := model.DB
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.SubscriptionPlan{}, &model.User{}))
+	model.DB = db
+	t.Cleanup(func() {
+		model.DB = previousDB
+		sqlDB, err := db.DB()
+		if err == nil {
+			_ = sqlDB.Close()
+		}
+	})
+	payment := operation_setting.GetPaymentSetting()
+	previousConfirmed, previousVersion := payment.ComplianceConfirmed, payment.ComplianceTermsVersion
+	payment.ComplianceConfirmed = true
+	payment.ComplianceTermsVersion = operation_setting.CurrentComplianceTermsVersion
+	t.Cleanup(func() {
+		payment.ComplianceConfirmed = previousConfirmed
+		payment.ComplianceTermsVersion = previousVersion
+	})
+	for _, plan := range []model.SubscriptionPlan{
+		{Title: "API CLAUDE - 10M Token", PriceAmount: 15.4, Currency: "USD", DurationUnit: "day", DurationValue: 1, Enabled: true},
+		{Title: "API ChatGPT CODEX - 10M Token", PriceAmount: 16.96, Currency: "USD", DurationUnit: "day", DurationValue: 1, Enabled: true},
+		{Title: "Gemini Pro 100M", PriceAmount: 35, Currency: "USD", DurationUnit: "day", DurationValue: 30, Enabled: true},
+		{Title: "Gói ẩn", PriceAmount: 9, Currency: "USD", DurationUnit: "day", DurationValue: 1, Enabled: true},
+	} {
+		plan := plan
+		require.NoError(t, db.Create(&plan).Error)
+		if plan.Title == "Gói ẩn" {
+			// The plan table defaults enabled to true, so the flag is set after
+			// the insert instead of in the create struct.
+			require.NoError(t, db.Model(&model.SubscriptionPlan{}).Where("id = ?", plan.Id).Update("enabled", false).Error)
+		}
+	}
+
+	var sentText string
+	var sentMarkup string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		var payload struct {
+			Text        string          `json:"text"`
+			ReplyMarkup json.RawMessage `json:"reply_markup"`
+		}
+		require.NoError(t, common.DecodeJson(r.Body, &payload))
+		sentText = payload.Text
+		sentMarkup = string(payload.ReplyMarkup)
+		_, _ = w.Write([]byte(`{"ok":true,"result":{}}`))
+	}))
+	defer server.Close()
+
+	bot := &telegramBot{token: "test-token", apiBaseURL: server.URL, client: server.Client()}
+	from := &telegramUser{ID: 42}
+
+	require.NoError(t, bot.showShopMenu(42, 1, from))
+	assert.Contains(t, sentText, "3 sản phẩm")
+	assert.NotContains(t, sentText, "Gói ẩn")
+	assert.Contains(t, sentMarkup, `"shop:claude"`)
+	assert.Contains(t, sentMarkup, `"shop:gpt"`)
+	assert.Contains(t, sentMarkup, `"shop:gemini"`)
+	assert.NotContains(t, sentMarkup, `"shop:other"`)
+
+	require.NoError(t, bot.showShopCategory(42, 1, from, "claude"))
+	assert.Contains(t, sentText, "API CLAUDE - 10M Token")
+	assert.NotContains(t, sentText, "ChatGPT")
+	assert.NotContains(t, sentMarkup, "ChatGPT")
+}
+
+func TestTelegramPlanCategoryKeywords(t *testing.T) {
+	cases := map[string]string{
+		"API CLAUDE - 500M Token":    "claude",
+		"API ChatGPT CODEX - 100M":   "gpt",
+		"API CODEX - 3M Token":       "gpt",
+		"Gemini 2.5 Pro 100M":        "gemini",
+		"Antigravity/Veo3 x20 Ultra": "other",
+	}
+	for title, want := range cases {
+		assert.Equal(t, want, telegramPlanCategory(title), title)
+	}
 }
 
 func TestParseTelegramCommand(t *testing.T) {

@@ -86,9 +86,18 @@ func (bot *telegramBot) handleCallbackQuery(query *telegramCallbackQuery) error 
 	case query.Data == "models":
 		_ = bot.answerCallbackQuery(query.ID, "")
 		return bot.showModels(chatID, messageID, from)
+	case query.Data == "shop":
+		_ = bot.answerCallbackQuery(query.ID, "")
+		return bot.showShopMenu(chatID, messageID, from)
+	case strings.HasPrefix(query.Data, "shop:"):
+		_ = bot.answerCallbackQuery(query.ID, "")
+		return bot.showShopCategory(chatID, messageID, from, strings.TrimPrefix(query.Data, "shop:"))
+	case query.Data == "orders":
+		_ = bot.answerCallbackQuery(query.ID, "")
+		return bot.showMyOrders(chatID, messageID, from)
 	case query.Data == "plans":
 		_ = bot.answerCallbackQuery(query.ID, "")
-		return bot.showPlans(chatID, messageID, from)
+		return bot.showShopMenu(chatID, messageID, from)
 	case strings.HasPrefix(query.Data, "plan:"):
 		planID, err := strconv.Atoi(strings.TrimPrefix(query.Data, "plan:"))
 		if err != nil {
@@ -108,6 +117,9 @@ func (bot *telegramBot) handleCallbackQuery(query *telegramCallbackQuery) error 
 	case query.Data == "mysubs":
 		_ = bot.answerCallbackQuery(query.ID, "")
 		return bot.showMySubscriptions(chatID, messageID, from)
+	case query.Data == "checkin":
+		_ = bot.answerCallbackQuery(query.ID, "")
+		return bot.doCheckin(chatID, from)
 	case query.Data == "balance":
 		_ = bot.answerCallbackQuery(query.ID, "")
 		return bot.showBalance(chatID, messageID, from)
@@ -146,19 +158,25 @@ Trạng thái: %s
 Nền tảng API AI đa nhà cung cấp, ví USD và nạp tự động.
 
 ⚡ <b>Bạn có thể:</b>
+• 🛒 Mua gói token Claude / GPT / Gemini
+• 📦 Xem đơn hàng và gói đang dùng
 • 💳 Nạp tiền bằng QR ngay trong chat
-• 📦 Mua gói đăng ký bằng số dư
-• 📊 Xem tốc độ &amp; giá model
+• 📅 Điểm danh nhận thưởng mỗi ngày
 • 🎁 Đổi mã quà tặng
-• 🆘 Gửi yêu cầu hỗ trợ
+• 🆘 Báo lỗi và bảo hành
 
 💰 Số dư: <b>%s</b>`, status, balance)
 
 	rows := [][]telegramInlineKeyboardButton{
-		{callbackButton("💳 Nạp tiền", "topup"), callbackButton("📦 Gói đăng ký", "plans")},
-		{callbackButton("📊 Model & giá", "models"), callbackButton("💰 Số dư", "balance")},
-		{callbackButton("🎁 Đổi mã", "redeem"), callbackButton("🆘 Hỗ trợ", "support")},
+		{callbackButton("🛒 Mua hàng", "shop"), callbackButton("📦 Đơn hàng của tôi", "orders")},
+		{callbackButton("💰 Nạp tiền", "topup"), callbackButton("🆘 Báo lỗi và bảo hành", "support")},
 	}
+	if operation_setting.IsCheckinEnabled() {
+		rows = append(rows, []telegramInlineKeyboardButton{callbackButton("📅 Điểm danh", "checkin")})
+	}
+	rows = append(rows,
+		[]telegramInlineKeyboardButton{callbackButton("🎁 Đổi mã", "redeem"), callbackButton("📊 Model & giá", "models")},
+	)
 	if !linked {
 		if profile := bot.profileURL(); profile != "" {
 			rows = append(rows, []telegramInlineKeyboardButton{urlButton("🔗 Liên kết Telegram", profile)})
@@ -243,7 +261,8 @@ func (bot *telegramBot) showModels(chatID, messageID int64, from *telegramUser) 
 			group = userGroup
 		}
 	}
-	text, err := telegramModelStatus(group)
+	// A hidden routing group is never named to the customer; billing still uses it.
+	text, err := telegramModelStatus(common.PublicUserGroup(group))
 	if err != nil {
 		return bot.sendMessage(chatID, "Không đọc được thống kê model. Vui lòng thử lại sau.")
 	}
@@ -365,6 +384,38 @@ func (bot *telegramBot) checkTopUp(chatID int64, from *telegramUser, tradeNo str
 			[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
 		))
 	}
+}
+
+func (bot *telegramBot) doCheckin(chatID int64, from *telegramUser) error {
+	if !operation_setting.IsCheckinEnabled() {
+		return bot.sendCard(chatID, "📅 <b>Điểm danh</b>\n\nTính năng điểm danh đang tắt.", keyboard(
+			[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
+		))
+	}
+	user, err := bot.linkedUser(from)
+	if err != nil {
+		return bot.sendLinkPrompt(chatID)
+	}
+	checkin, err := model.UserCheckin(user.Id)
+	if err != nil {
+		already := strings.Contains(err.Error(), "Already checked in")
+		message := "❌ Điểm danh thất bại. Vui lòng thử lại sau."
+		if already {
+			message = "📅 Hôm nay bạn đã điểm danh rồi. Quay lại vào ngày mai."
+		}
+		return bot.sendCard(chatID, message, keyboard(
+			[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
+		))
+	}
+	model.RecordLog(user.Id, model.LogTypeSystem, common.NewMessage("Daily check-in, received {{quota}}", map[string]any{"quota": logger.FormatQuota(checkin.QuotaAwarded)}))
+	quota, _ := model.GetUserQuota(user.Id, true)
+	text := fmt.Sprintf("🎉 <b>Điểm danh thành công</b>\nNhận: <b>%s</b>\nSố dư: <b>%s</b>",
+		formatQuotaDisplay(checkin.QuotaAwarded), formatQuotaDisplay(quota))
+	return bot.sendCard(chatID, text, keyboard(
+		[]telegramInlineKeyboardButton{callbackButton("💳 Nạp tiền", "topup")},
+		[]telegramInlineKeyboardButton{callbackButton("💰 Số dư", "balance")},
+		[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
+	))
 }
 
 func (bot *telegramBot) sendCard(chatID int64, text string, markup *telegramInlineKeyboardMarkup) error {
@@ -669,7 +720,7 @@ func formatModelStatus(pricing []model.Pricing, metrics []perfmetrics.ModelSumma
 
 	var text strings.Builder
 	fmt.Fprintf(&text, "📊 <b>Model &amp; giá</b>\n24 giờ gần nhất · nhóm <code>%s</code> · <b>%d model</b>\n",
-		html.EscapeString(group), len(ordered))
+		html.EscapeString(common.PublicUserGroup(group)), len(ordered))
 	const limit = 20
 	for i, item := range ordered {
 		if i >= limit {
@@ -773,68 +824,11 @@ func formatVND(amount int64) string {
 	return text.String()
 }
 
-func (bot *telegramBot) showPlans(chatID, messageID int64, from *telegramUser) error {
-	if !operation_setting.IsPaymentComplianceConfirmed() {
-		return bot.replaceCard(chatID, messageID, "📦 <b>Gói đăng ký</b>\n\nTính năng gói đăng ký đang tạm tắt.", keyboard(
-			[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
-		))
-	}
-	var plans []model.SubscriptionPlan
-	if err := model.DB.Where("enabled = ?", true).Order("sort_order desc, id desc").Find(&plans).Error; err != nil {
-		return bot.sendCard(chatID, "Không đọc được danh sách gói. Vui lòng thử lại sau.", keyboard(
-			[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
-		))
-	}
-	if len(plans) == 0 {
-		return bot.replaceCard(chatID, messageID, "📦 <b>Gói đăng ký</b>\n\nChưa có gói đăng ký nào đang bật.", keyboard(
-			[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
-		))
-	}
-
-	balance := "—"
-	linked := false
-	if user, err := bot.linkedUser(from); err == nil {
-		linked = true
-		if quota, err := model.GetUserQuota(user.Id, true); err == nil {
-			balance = formatQuotaDisplay(quota)
-		}
-	}
-	var text strings.Builder
-	text.WriteString("📦 <b>Gói đăng ký</b>\nChọn gói để xem chi tiết và mua bằng số dư ví.\n")
-	for _, plan := range plans {
-		plan.NormalizeDefaults()
-		fmt.Fprintf(&text, "\n<b>%s</b> — %s / %s\n",
-			html.EscapeString(plan.Title), formatPlanPrice(plan), formatPlanDuration(plan))
-		if plan.Subtitle != "" {
-			fmt.Fprintf(&text, "%s\n", html.EscapeString(plan.Subtitle))
-		}
-	}
-	fmt.Fprintf(&text, "\n💰 Số dư: <b>%s</b>", balance)
-	if !linked {
-		text.WriteString("\n🔒 Liên kết Telegram để mua gói.")
-	}
-
-	rows := make([][]telegramInlineKeyboardButton, 0, len(plans)+3)
-	for _, plan := range plans {
-		rows = append(rows, []telegramInlineKeyboardButton{
-			callbackButton(fmt.Sprintf("%s · %s", plan.Title, formatPlanPrice(plan)), "plan:"+strconv.Itoa(plan.Id)),
-		})
-	}
-	rows = append(rows, []telegramInlineKeyboardButton{callbackButton("📦 Gói của tôi", "mysubs")})
-	if !linked {
-		if profile := bot.profileURL(); profile != "" {
-			rows = append(rows, []telegramInlineKeyboardButton{urlButton("🔗 Liên kết Telegram", profile)})
-		}
-	}
-	rows = append(rows, []telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")})
-	return bot.replaceCard(chatID, messageID, text.String(), keyboard(rows...))
-}
-
 func (bot *telegramBot) showPlanDetail(chatID, messageID int64, planID int) error {
 	plan, err := model.GetSubscriptionPlanById(planID)
 	if err != nil || plan == nil || !plan.Enabled {
 		return bot.sendCard(chatID, "Gói đăng ký không tồn tại hoặc đã tắt.", keyboard(
-			[]telegramInlineKeyboardButton{callbackButton("⬅️ Danh sách gói", "plans")},
+			[]telegramInlineKeyboardButton{callbackButton("⬅️ Mua hàng", "shop")},
 			[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
 		))
 	}
@@ -846,7 +840,7 @@ func (bot *telegramBot) showPlanDetail(chatID, messageID int64, planID int) erro
 		})
 	}
 	rows = append(rows,
-		[]telegramInlineKeyboardButton{callbackButton("💳 Nạp thêm", "topup"), callbackButton("⬅️ Danh sách", "plans")},
+		[]telegramInlineKeyboardButton{callbackButton("💳 Nạp thêm", "topup"), callbackButton("⬅️ Mua hàng", "shop")},
 		[]telegramInlineKeyboardButton{callbackButton("📦 Gói của tôi", "mysubs"), callbackButton("🏠 Menu", "menu")},
 	)
 	return bot.replaceCard(chatID, messageID, formatPlanDetail(*plan), keyboard(rows...))
@@ -860,14 +854,14 @@ func (bot *telegramBot) buyPlan(chatID int64, from *telegramUser, planID int) er
 	plan, err := model.GetSubscriptionPlanById(planID)
 	if err != nil || plan == nil || !plan.Enabled {
 		return bot.sendCard(chatID, "Gói đăng ký không tồn tại hoặc đã tắt.", keyboard(
-			[]telegramInlineKeyboardButton{callbackButton("⬅️ Danh sách gói", "plans")},
+			[]telegramInlineKeyboardButton{callbackButton("⬅️ Mua hàng", "shop")},
 			[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
 		))
 	}
 	plan.NormalizeDefaults()
 	if plan.AllowBalancePay != nil && !*plan.AllowBalancePay {
 		return bot.sendCard(chatID, "Gói này không hỗ trợ thanh toán bằng số dư.", keyboard(
-			[]telegramInlineKeyboardButton{callbackButton("⬅️ Danh sách gói", "plans")},
+			[]telegramInlineKeyboardButton{callbackButton("⬅️ Mua hàng", "shop")},
 			[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
 		))
 	}
@@ -890,18 +884,18 @@ func (bot *telegramBot) buyPlan(chatID int64, from *telegramUser, planID int) er
 			quota, _ := model.GetUserQuota(user.Id, true)
 			return bot.sendCard(chatID, fmt.Sprintf("⚠️ Số dư không đủ để mua gói này.\nSố dư hiện tại: <b>%s</b>", formatQuotaDisplay(quota)), keyboard(
 				[]telegramInlineKeyboardButton{callbackButton("💳 Nạp thêm", "topup")},
-				[]telegramInlineKeyboardButton{callbackButton("⬅️ Danh sách gói", "plans")},
+				[]telegramInlineKeyboardButton{callbackButton("⬅️ Mua hàng", "shop")},
 				[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
 			))
 		case strings.Contains(message, "does not allow balance"):
 			return bot.sendCard(chatID, "Gói này không hỗ trợ thanh toán bằng số dư.", keyboard(
-				[]telegramInlineKeyboardButton{callbackButton("⬅️ Danh sách gói", "plans")},
+				[]telegramInlineKeyboardButton{callbackButton("⬅️ Mua hàng", "shop")},
 				[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
 			))
 		default:
 			common.SysLog(common.LogText("Telegram subscription purchase failed user_id=%d plan_id=%d error=%q", user.Id, plan.Id, message))
 			return bot.sendCard(chatID, "Không mua được gói. Vui lòng thử lại sau.", keyboard(
-				[]telegramInlineKeyboardButton{callbackButton("⬅️ Danh sách gói", "plans")},
+				[]telegramInlineKeyboardButton{callbackButton("⬅️ Mua hàng", "shop")},
 				[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
 			))
 		}
@@ -926,7 +920,7 @@ func (bot *telegramBot) showMySubscriptions(chatID, messageID int64, from *teleg
 	}
 	if len(subscriptions) == 0 {
 		return bot.replaceCard(chatID, messageID, "📦 <b>Gói của tôi</b>\n\nChưa có gói đăng ký đang hoạt động.", keyboard(
-			[]telegramInlineKeyboardButton{callbackButton("📦 Xem gói", "plans")},
+			[]telegramInlineKeyboardButton{callbackButton("🛒 Mua hàng", "shop")},
 			[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
 		))
 	}
@@ -952,7 +946,7 @@ func (bot *telegramBot) showMySubscriptions(chatID, messageID int64, from *teleg
 		}
 	}
 	return bot.replaceCard(chatID, messageID, text.String(), keyboard(
-		[]telegramInlineKeyboardButton{callbackButton("📦 Xem gói", "plans")},
+		[]telegramInlineKeyboardButton{callbackButton("🛒 Mua hàng", "shop")},
 		[]telegramInlineKeyboardButton{callbackButton("🏠 Menu", "menu")},
 	))
 }
@@ -1034,7 +1028,7 @@ func formatPlanDetail(plan model.SubscriptionPlan) string {
 	fmt.Fprintf(&text, "\n💵 <b>%s</b> / %s\n", formatPlanPrice(plan), formatPlanDuration(plan))
 	fmt.Fprintf(&text, "📊 %s\n", formatPlanQuotaLabel(plan))
 	if plan.UpgradeGroup != "" {
-		fmt.Fprintf(&text, "⬆️ Nâng nhóm: <code>%s</code>\n", html.EscapeString(plan.UpgradeGroup))
+		fmt.Fprintf(&text, "⬆️ Nâng nhóm: <code>%s</code>\n", html.EscapeString(common.PublicUserGroup(plan.UpgradeGroup)))
 	}
 	if plan.AllowWalletOverflow == nil || *plan.AllowWalletOverflow {
 		text.WriteString("✅ Dùng tiếp số dư khi hết hạn mức\n")
