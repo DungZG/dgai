@@ -77,7 +77,7 @@ func resolveCryptoPair(currency, network string) (string, string, error) {
 }
 
 func cryptoResponse(payment *model.CryptoPayment) gin.H {
-	return gin.H{"trade_no": payment.TradeNo, "status": payment.Status, "provider_status": payment.ProviderStatus, "checkout_url": payment.CheckoutURL, "amount_usd": payment.AmountUSD, "currency": "USDT", "network": payment.Network, "base_quota": payment.BaseQuota, "bonus_quota": payment.BonusQuota, "expires_at": payment.ExpiresAt, "needs_review": payment.NeedsReview}
+	return gin.H{"trade_no": payment.TradeNo, "status": payment.Status, "provider_status": payment.ProviderStatus, "checkout_url": payment.CheckoutURL, "amount_usd": payment.AmountUSD, "currency": payment.Currency, "network": payment.Network, "base_quota": payment.BaseQuota, "bonus_quota": payment.BonusQuota, "expires_at": payment.ExpiresAt, "needs_review": payment.NeedsReview}
 }
 func RequestCryptomusPay(c *gin.Context) {
 	if !isCryptoTopUpEnabled() {

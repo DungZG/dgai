@@ -568,7 +568,9 @@ func TestCryptoPaymentCoversPlanPrice(t *testing.T) {
 		want  bool
 	}{
 		{"usd field wins", cryptomus.Payment{PaymentAmountUSD: "20.00", PaymentAmount: "0.5", Currency: "USDT"}, 20, true},
-		{"usd field short", cryptomus.Payment{PaymentAmountUSD: "19.99"}, 20, false},
+		// One cent under is the provider's own conversion, so it still pays.
+		{"usd field one cent short", cryptomus.Payment{PaymentAmountUSD: "19.99"}, 20, true},
+		{"usd field clearly short", cryptomus.Payment{PaymentAmountUSD: "19.00"}, 20, false},
 		{"invoice currency usd", cryptomus.Payment{PaymentAmount: "20.00", Currency: "USD"}, 20, true},
 		{"invoice currency other", cryptomus.Payment{PaymentAmount: "20.00", Currency: "USDT"}, 20, false},
 		{"nothing reported", cryptomus.Payment{}, 20, false},

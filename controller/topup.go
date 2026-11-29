@@ -124,8 +124,12 @@ func GetTopUpInfo(c *gin.Context) {
 			}
 		}
 		if !hasCrypto {
+			label := setting.CryptoCurrency
+			if pairs := setting.CryptoCurrencies(); len(pairs) > 1 {
+				label = "Crypto"
+			}
 			payMethods = append(payMethods, map[string]string{
-				"name":      "USDT",
+				"name":      label,
 				"type":      model.PaymentMethodCryptomus,
 				"min_topup": strconv.Itoa(setting.CryptoMinTopUp),
 			})

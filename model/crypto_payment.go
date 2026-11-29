@@ -83,14 +83,23 @@ func validateCryptoOption(key, value string) error {
 	return nil
 }
 
-func CreateCryptoTopUp(order *TopUp, payment *CryptoPayment) error {
-	if order == nil || payment == nil || order.TradeNo == "" || order.TradeNo != payment.TradeNo || order.UserId != payment.UserId || order.PaymentProvider != PaymentProviderCryptomus || order.PaymentMethod != PaymentMethodCryptomus || order.Status != common.TopUpStatusPending || payment.BaseQuota <= 0 || payment.BonusQuota < 0 || payment.Currency != "USDT" || payment.Network == "" {
+// validateCryptoOrderInput checks everything CreateCryptoTopUp needs before it
+// touches the database, so it can be tested on its own.
+func validateCryptoOrderInput(order *TopUp, payment *CryptoPayment) error {
+	if order == nil || payment == nil || order.TradeNo == "" || order.TradeNo != payment.TradeNo || order.UserId != payment.UserId || order.PaymentProvider != PaymentProviderCryptomus || order.PaymentMethod != PaymentMethodCryptomus || order.Status != common.TopUpStatusPending || payment.BaseQuota <= 0 || payment.BonusQuota < 0 || payment.Currency == "" || payment.Network == "" {
 		return ErrInvalidTopUpQuota
 	}
 	if amount, err := parseCryptoAmount(payment.AmountUSD); err != nil || !amount.IsPositive() {
 		return ErrInvalidTopUpQuota
 	}
 	if _, err := common.WalletQuotaFromDecimalStrict(decimal.NewFromInt(int64(payment.BaseQuota)).Add(decimal.NewFromInt(int64(payment.BonusQuota)))); err != nil {
+		return err
+	}
+	return nil
+}
+
+func CreateCryptoTopUp(order *TopUp, payment *CryptoPayment) error {
+	if err := validateCryptoOrderInput(order, payment); err != nil {
 		return err
 	}
 	return DB.Transaction(func(tx *gorm.DB) error {
@@ -197,8 +206,10 @@ func ApplyCryptomusPayment(info cryptomus.Payment, callerIP string) error {
 		paidUSD, paidUSDErr := parseCryptoAmount(info.PaymentAmountUSD)
 		// Cryptomus echoes the invoice currency, which is USD here; a USDT
 		// echo is the same money at the 1:1 peg the invoice was priced with.
-		currencyOK := info.Currency == "USD" || info.Currency == payment.Currency
-		invalid := amountErr != nil || expectedErr != nil || !expectedUSD.IsPositive() || !amount.Equal(expectedUSD) || !currencyOK || info.PayerCurrency != payment.Currency || info.Network != payment.Network || info.PaymentStatus != "" && info.PaymentStatus != status
+		// The invoice is denominated in USD; the coin the customer pays with is
+		// reported separately. Both must match what the order asked for.
+		currencyOK := info.Currency == "USD"
+		invalid := amountErr != nil || expectedErr != nil || !expectedUSD.IsPositive() || !amount.Equal(expectedUSD) || !currencyOK || info.PayerCurrency != payment.Currency || !strings.EqualFold(info.Network, payment.Network) || info.PaymentStatus != "" && info.PaymentStatus != status
 		if len(info.ConvertFrom) > 0 && !bytes.Equal(bytes.TrimSpace(info.ConvertFrom), []byte("null")) {
 			invalid = true
 		}
