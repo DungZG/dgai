@@ -7604,6 +7604,8 @@
     "Check in today to receive 1–5 credits": "Отметьтесь сегодня и получите 1–5 кредитов",
     "Total credits: {{credits}}": "Всего кредитов: {{credits}}",
     "You have already checked in today": "Сегодня вы уже отметились",
-    "Daily check-in reward: {{credits}} credits": "Награда за отметку: {{credits}} кредитов"
+    "Daily check-in reward: {{credits}} credits": "Награда за отметку: {{credits}} кредитов",
+    "Your active plans and remaining quota": "Активные планы и остаток квоты",
+    "No active subscription": "Нет активной подписки"
   }
 }

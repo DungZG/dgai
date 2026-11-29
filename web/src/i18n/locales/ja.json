@@ -7604,6 +7604,8 @@
     "Check in today to receive 1–5 credits": "本日チェックインして 1〜5 クレジットを受け取る",
     "Total credits: {{credits}}": "累計クレジット：{{credits}}",
     "You have already checked in today": "本日はすでにチェックイン済みです",
-    "Daily check-in reward: {{credits}} credits": "毎日チェックイン報酬：{{credits}} クレジット"
+    "Daily check-in reward: {{credits}} credits": "毎日チェックイン報酬：{{credits}} クレジット",
+    "Your active plans and remaining quota": "有効なプランと残りのクォータ",
+    "No active subscription": "有効なサブスクリプションがありません"
   }
 }

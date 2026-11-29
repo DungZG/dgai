@@ -6188,7 +6188,7 @@
     "Subscription purchased successfully": "Đã mua gói đăng ký thành công",
     "Subscription purchased with balance, plan: {{plan}}, payment amount: {{amount}}, quota deducted: {{quota}}": "Đã mua gói đăng ký bằng số dư, gói: {{plan}}, số tiền thanh toán: {{amount}}, hạn mức đã trừ: {{quota}}",
     "Subscription purchased, plan: {{plan}}, payment amount: {{amount}}, payment method: {{method}}": "Đã mua gói đăng ký, gói: {{plan}}, số tiền thanh toán: {{amount}}, phương thức thanh toán: {{method}}",
-    "Subscriptions": "Đăng ký",
+    "Subscriptions": "Gói đăng ký",
     "Subtract": "Trừ",
     "succeeded": "thành công",
     "Success": "Thành công",
@@ -7604,6 +7604,8 @@
     "Check in today to receive 1–5 credits": "Điểm danh hôm nay để nhận 1–5 credit",
     "Total credits: {{credits}}": "Tổng credit đã nhận: {{credits}}",
     "You have already checked in today": "Hôm nay bạn đã điểm danh rồi",
-    "Daily check-in reward: {{credits}} credits": "Thưởng điểm danh: {{credits}} credit"
+    "Daily check-in reward: {{credits}} credits": "Thưởng điểm danh: {{credits}} credit",
+    "Your active plans and remaining quota": "Gói đang dùng và hạn mức còn lại",
+    "No active subscription": "Chưa có gói nào đang hoạt động"
   }
 }

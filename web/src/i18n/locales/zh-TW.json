@@ -7604,6 +7604,8 @@
     "Check in today to receive 1–5 credits": "今天簽到可獲 1–5 積分",
     "Total credits: {{credits}}": "累計積分：{{credits}}",
     "You have already checked in today": "今天已經簽到過了",
-    "Daily check-in reward: {{credits}} credits": "每日簽到獎勵：{{credits}} 積分"
+    "Daily check-in reward: {{credits}} credits": "每日簽到獎勵：{{credits}} 積分",
+    "Your active plans and remaining quota": "您的有效方案與剩餘額度",
+    "No active subscription": "沒有有效訂閱"
   }
 }
