@@ -543,6 +543,46 @@ func TestTelegramPlanCategoryKeywords(t *testing.T) {
 	}
 }
 
+func TestSetTelegramAvatarUploadsAttachForm(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/logo.png":
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(testPNG(t))
+		case "/bottest-token/setMyProfilePhoto":
+			require.NoError(t, r.ParseMultipartForm(4<<20))
+			// Telegram reads "photo" as a JSON InputProfilePhoto whose photo field
+			// points at the multipart attachment; a bare file field is a 400.
+			var description struct {
+				Type  string `json:"type"`
+				Photo string `json:"photo"`
+			}
+			require.NoError(t, common.UnmarshalJsonStr(r.FormValue("photo"), &description))
+			assert.Equal(t, "static", description.Type)
+			assert.Equal(t, "attach://avatar.jpg", description.Photo)
+			file, _, err := r.FormFile("avatar.jpg")
+			require.NoError(t, err)
+			defer file.Close()
+			raw, err := io.ReadAll(file)
+			require.NoError(t, err)
+			assert.Equal(t, []byte{0xFF, 0xD8}, raw[:2])
+			_, _ = w.Write([]byte(`{"ok":true,"result":true}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	previous := system_setting.ServerAddress
+	system_setting.ServerAddress = server.URL
+	t.Cleanup(func() { system_setting.ServerAddress = previous })
+	t.Setenv("DGAI_TELEGRAM_AVATAR_PATH", "")
+
+	bot := &telegramBot{token: "test-token", apiBaseURL: server.URL, client: server.Client()}
+	bot.setTelegramAvatar()
+}
+
 func TestParseTelegramCommand(t *testing.T) {
 	command, args := parseTelegramCommand("  /ReDeEm@dgai_bot  CODE-123  ")
 	assert.Equal(t, "redeem", command)

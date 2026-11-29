@@ -39,7 +39,13 @@ func (bot *telegramBot) setTelegramAvatar() {
 	}
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
-	part, err := writer.CreateFormFile("photo", "avatar.jpg")
+	// setMyProfilePhoto takes the photo description as JSON-RPC style parts, not
+	// a plain file field: "photo" must point at the multipart attachment name.
+	if err := writer.WriteField("photo", `{"type":"static","photo":"attach://avatar.jpg"}`); err != nil {
+		common.SysLog(common.LogText("Telegram avatar skipped: %s", err.Error()))
+		return
+	}
+	part, err := writer.CreateFormFile("avatar.jpg", "avatar.jpg")
 	if err != nil {
 		common.SysLog(common.LogText("Telegram avatar skipped: %s", err.Error()))
 		return
