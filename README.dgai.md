@@ -22,6 +22,13 @@ khách ──HTTPS──▶ Caddy ──▶ dgai (Go, :3000) ──▶ upstream 
 | `postgres` | Người dùng, token, hạn mức, nhật ký |
 | `redis` | Cache hạn mức và channel, chia sẻ giữa các tiến trình |
 
+Token Optimizer là upstream trung gian của kênh, không thay gateway tính phí.
+Khi bật cho một kênh, cấu hình upstream trong `optimizer.json` giữ khóa nhà cung
+cấp, còn kênh dùng URL `http://optimizer:8080/u/<tên>` và token nội bộ optimizer.
+Để giữ nguyên kết quả tạo mới, đặt `cache_ttl_seconds: 0`: chỉ tái sử dụng kết nối
+và chuyển tiếp nguyên request/usage, kể cả SSE và upload ảnh. Cache câu trả lời
+là tùy chọn riêng; không bật cho tạo ảnh vì sẽ trả lại ảnh cũ cho yêu cầu lặp.
+
 ## Triển khai lên server
 
 Ảnh production được build trên GitHub Actions và đẩy lên GHCR, nên server chỉ

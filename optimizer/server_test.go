@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -132,4 +133,93 @@ func TestRejectsWrongInternalToken(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, req)
 	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+}
+
+func TestPassthroughPreservesProtocolsAndEscapedQuery(t *testing.T) {
+	for _, path := range []string{
+		"/v1/chat/completions?trace=1&trace=2",
+		"/v1/responses?mode=compact",
+		"/v1/messages?beta=true",
+		"/v1/images/generations?quality=high",
+		"/v1beta/models/vendor%2Fimage:generateContent?alt=sse",
+	} {
+		t.Run(path, func(t *testing.T) {
+			body := `{"model":"m","stream":true}`
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, path, r.URL.RequestURI())
+				assert.Equal(t, "Bearer upstream-key", r.Header.Get("Authorization"))
+				assert.Equal(t, "original-beta", r.Header.Get("Anthropic-Beta"))
+				got, err := io.ReadAll(r.Body)
+				require.NoError(t, err)
+				assert.Equal(t, body, string(got))
+				w.Header().Set("Content-Type", "text/event-stream")
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_, _ = io.WriteString(w, `{"error":"provider unavailable"}`)
+			}))
+			defer upstream.Close()
+			req := httptest.NewRequest(http.MethodPost, "/u/test"+path, strings.NewReader(body))
+			req.Header.Set("Authorization", "Bearer internal")
+			req.Header.Set("Anthropic-Beta", "original-beta")
+			recorder := httptest.NewRecorder()
+			newTestServer(t, upstream.URL, 0).ServeHTTP(recorder, req)
+			assert.Equal(t, http.StatusServiceUnavailable, recorder.Code)
+			assert.JSONEq(t, `{"error":"provider unavailable"}`, recorder.Body.String())
+		})
+	}
+}
+
+func TestPassthroughDoesNotTruncateLargeUploads(t *testing.T) {
+	body := strings.Repeat("x", maxRequestBodyBytes+17)
+	for _, contentType := range []string{"application/json", "multipart/form-data; boundary=image-upload"} {
+		t.Run(contentType, func(t *testing.T) {
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, contentType, r.Header.Get("Content-Type"))
+				got, err := io.ReadAll(r.Body)
+				require.NoError(t, err)
+				assert.Equal(t, body, string(got))
+				_, _ = io.WriteString(w, `{"data":[{"url":"https://example.test/edited.png"}]}`)
+			}))
+			defer upstream.Close()
+			req := httptest.NewRequest(http.MethodPost, "/u/test/v1/images/edits", strings.NewReader(body))
+			req.Header.Set("Content-Type", contentType)
+			req.Header.Set("Authorization", "Bearer internal")
+			recorder := httptest.NewRecorder()
+			newTestServer(t, upstream.URL, 60).ServeHTTP(recorder, req)
+			assert.Equal(t, http.StatusOK, recorder.Code)
+		})
+	}
+}
+
+func TestOversizedResponseIsCompleteAndNeverCached(t *testing.T) {
+	response := `{"image":"` + strings.Repeat("x", maxCacheableResponseBytes) + `"}`
+	var calls atomic.Int64
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, response)
+	}))
+	defer upstream.Close()
+	server := newTestServer(t, upstream.URL, 60)
+	for range 2 {
+		recorder := doRequest(t, server, `{"model":"image"}`)
+		require.Equal(t, http.StatusOK, recorder.Code)
+		assert.Equal(t, response, recorder.Body.String())
+	}
+	assert.EqualValues(t, 2, calls.Load())
+}
+
+func TestCacheSeparatesRequestQueries(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, r.URL.RawQuery)
+	}))
+	defer upstream.Close()
+	server := newTestServer(t, upstream.URL, 60)
+	for _, query := range []string{"version=1", "version=2", "version=1"} {
+		req := httptest.NewRequest(http.MethodPost, "/u/test/v1/chat/completions?"+query, strings.NewReader(`{"model":"m"}`))
+		req.Header.Set("Authorization", "Bearer internal")
+		req.Header.Set("Content-Type", "application/json")
+		recorder := httptest.NewRecorder()
+		server.ServeHTTP(recorder, req)
+		assert.Equal(t, query, recorder.Body.String())
+	}
 }

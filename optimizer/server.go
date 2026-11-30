@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"io"
 	"log"
+	"mime"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -121,7 +121,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rest, ok := strings.CutPrefix(r.URL.Path, "/u/")
+	rest, ok := strings.CutPrefix(r.URL.EscapedPath(), "/u/")
 	if !ok {
 		writeText(w, http.StatusNotFound, "unknown route")
 		return
@@ -138,9 +138,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.requests.Add(1)
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxRequestBodyBytes))
+	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if s.caches[up.Name] == nil || r.Method != http.MethodPost || mediaType != "application/json" {
+		s.forward(w, r, up, "/"+path, r.Body)
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxRequestBodyBytes+1))
 	if err != nil {
 		writeText(w, http.StatusBadRequest, "read body failed")
+		return
+	}
+	if len(body) > maxRequestBodyBytes {
+		s.forward(w, r, up, "/"+path, io.MultiReader(bytes.NewReader(body), r.Body))
 		return
 	}
 	s.handle(w, r, up, "/"+path, body)
@@ -149,11 +158,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handle(w http.ResponseWriter, r *http.Request, up *Upstream, path string, body []byte) {
 	store := s.caches[up.Name]
 	if store == nil || r.Method != http.MethodPost || isStreaming(body) {
-		s.forward(w, r, up, path, body)
+		s.forward(w, r, up, path, bytes.NewReader(body))
 		return
 	}
 
-	key := cacheKey(r.Method, path, body)
+	key := cacheKey(r.Method, path+"?"+r.URL.RawQuery, body)
 	if entry, ok := store.get(key); ok {
 		s.cacheHits.Add(1)
 		for name, values := range entry.header {
@@ -174,6 +183,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request, up *Upstream, pa
 		writeText(w, http.StatusBadGateway, "upstream request failed")
 		return
 	}
+	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusOK && len(respBody) <= maxCacheableResponseBytes {
 		header := make(http.Header, len(resp.Header))
 		for name, values := range resp.Header {
@@ -196,12 +206,15 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request, up *Upstream, pa
 	w.Header().Set("X-Optimizer-Cache", "miss")
 	w.WriteHeader(resp.StatusCode)
 	_, _ = w.Write(respBody)
+	if len(respBody) > maxCacheableResponseBytes {
+		_, _ = io.Copy(w, resp.Body)
+	}
 }
 
-// roundTrip buffers the whole upstream response; only used for cacheable,
-// non-streaming requests.
+// roundTrip buffers only the cache candidate; callers forward any remaining
+// response bytes and must close the body.
 func (s *Server) roundTrip(r *http.Request, up *Upstream, path string, body []byte) (*http.Response, []byte, error) {
-	req, err := s.buildRequest(r, up, path, body)
+	req, err := s.buildRequest(r, up, path, bytes.NewReader(body))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -209,16 +222,16 @@ func (s *Server) roundTrip(r *http.Request, up *Upstream, path string, body []by
 	if err != nil {
 		return nil, nil, err
 	}
-	defer resp.Body.Close()
-	respBody, err := io.ReadAll(io.LimitReader(resp.Body, maxCacheableResponseBytes))
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, maxCacheableResponseBytes+1))
 	if err != nil {
+		resp.Body.Close()
 		return nil, nil, err
 	}
 	return resp, respBody, nil
 }
 
 // forward streams the upstream response straight through without buffering.
-func (s *Server) forward(w http.ResponseWriter, r *http.Request, up *Upstream, path string, body []byte) {
+func (s *Server) forward(w http.ResponseWriter, r *http.Request, up *Upstream, path string, body io.Reader) {
 	req, err := s.buildRequest(r, up, path, body)
 	if err != nil {
 		writeText(w, http.StatusInternalServerError, "build request failed")
@@ -256,18 +269,17 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request, up *Upstream, p
 	}
 }
 
-func (s *Server) buildRequest(r *http.Request, up *Upstream, path string, body []byte) (*http.Request, error) {
+func (s *Server) buildRequest(r *http.Request, up *Upstream, path string, body io.Reader) (*http.Request, error) {
 	target := strings.TrimSuffix(up.BaseURL, "/") + path
-	req, err := http.NewRequestWithContext(r.Context(), r.Method, target, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(r.Context(), r.Method, target, body)
 	if err != nil {
 		return nil, err
 	}
+	req.URL.RawQuery = r.URL.RawQuery
+	req.ContentLength = r.ContentLength
 	copyHeaders(req.Header, r.Header)
 	if up.APIKey != "" {
 		req.Header.Set("Authorization", "Bearer "+up.APIKey)
-	}
-	if len(body) > 0 {
-		req.Header.Set("Content-Length", strconv.Itoa(len(body)))
 	}
 	return req, nil
 }
