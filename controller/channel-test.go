@@ -70,7 +70,7 @@ func resolveChannelTestUserID(c *gin.Context) (int, error) {
 	return rootUser.Id, nil
 }
 
-func testChannel(ctx context.Context, channel *model.Channel, testUserID int, testModel string, endpointType string, isStream bool) testResult {
+func testChannel(ctx context.Context, channel *model.Channel, testUserID int, testModel string, endpointType string, isStream bool) (outcome testResult) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -108,6 +108,21 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 			}
 		}
 	}
+	publicModel := testModel
+	defer func() {
+		if outcome.localErr == nil && outcome.newAPIError == nil {
+			return
+		}
+		event := service.TelegramOperationalError{Source: service.TelegramErrorChannelTest, ChannelID: channel.Id, Model: publicModel}
+		if outcome.newAPIError != nil {
+			event.StatusCode = outcome.newAPIError.StatusCode
+		}
+		if outcome.context != nil && outcome.context.Request != nil {
+			event.Endpoint = outcome.context.Request.URL.Path
+			event.RequestID = outcome.context.GetString(common.RequestIdKey)
+		}
+		service.NotifyTelegramOperationalError(event)
+	}()
 
 	endpointType = normalizeChannelTestEndpoint(channel, endpointType)
 

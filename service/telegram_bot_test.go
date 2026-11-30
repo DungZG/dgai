@@ -12,15 +12,19 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/oauth"
 	perfmetrics "github.com/QuantumNous/new-api/pkg/perf_metrics"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/system_setting"
+	"github.com/alicebob/miniredis/v2"
 	"github.com/glebarez/sqlite"
+	"github.com/go-redis/redis/v8"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -664,4 +668,109 @@ func TestTelegramSupportTicketUserAndAdminReply(t *testing.T) {
 	require.NoError(t, err)
 	assert.EqualValues(t, 42, sentTo)
 	assert.Equal(t, "Phản hồi hỗ trợ:\nResolved", sentText)
+}
+
+type telegramAlertTransport func(*http.Request) (*http.Response, error)
+
+func (transport telegramAlertTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	return transport(request)
+}
+
+func telegramOperationalAlertFixture(t *testing.T) (*telegramBot, *miniredis.Miniredis) {
+	t.Helper()
+	previousRedis, previousRDB := common.RedisEnabled, common.RDB
+	previousCount, previousMinutes := constant.NotifyLimitCount, constant.NotificationLimitDurationMinute
+	cache := miniredis.RunT(t)
+	client := redis.NewClient(&redis.Options{Addr: cache.Addr(), MaxRetries: -1})
+	common.RedisEnabled, common.RDB = true, client
+	constant.NotifyLimitCount, constant.NotificationLimitDurationMinute = 2, 10
+	t.Cleanup(func() {
+		require.NoError(t, client.Close())
+		common.RedisEnabled, common.RDB = previousRedis, previousRDB
+		constant.NotifyLimitCount, constant.NotificationLimitDurationMinute = previousCount, previousMinutes
+	})
+	return &telegramBot{token: "alert-test-token", apiBaseURL: telegramAPIBaseURL, client: &http.Client{}, adminChats: map[int64]bool{7944667086: true}}, cache
+}
+
+func TestTelegramOperationalAlertDeliveryAndCooldown(t *testing.T) {
+	bot, cache := telegramOperationalAlertFixture(t)
+	var messages []struct {
+		ChatID int64  `json:"chat_id"`
+		Text   string `json:"text"`
+	}
+	bot.client.Transport = telegramAlertTransport(func(request *http.Request) (*http.Response, error) {
+		var payload struct {
+			ChatID int64  `json:"chat_id"`
+			Text   string `json:"text"`
+		}
+		require.NoError(t, common.DecodeJson(request.Body, &payload))
+		assert.Equal(t, "/botalert-test-token/sendMessage", request.URL.Path)
+		messages = append(messages, payload)
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewBufferString(`{"ok":true,"result":{}}`))}, nil
+	})
+	event := TelegramOperationalError{Source: TelegramErrorRelay, ChannelID: 28, Model: "gpt-image-2.6", StatusCode: 503, Endpoint: "/v1/images/generations", RequestID: "image-request-id"}
+	for range 3 {
+		require.NoError(t, bot.sendOperationalAlert(event))
+	}
+	require.Len(t, messages, 2)
+	assert.EqualValues(t, 7944667086, messages[0].ChatID)
+	assert.Contains(t, messages[0].Text, "Kênh: #28\nMô hình: gpt-image-2.6\nHTTP: 503\nEndpoint: /v1/images/generations\nRequest ID: image-request-id")
+	assert.NotContains(t, messages[0].Text, bot.token)
+	cache.FastForward(10 * time.Minute)
+	require.NoError(t, bot.sendOperationalAlert(event))
+	require.Len(t, messages, 3)
+	event.ChannelID = 29
+	require.NoError(t, bot.sendOperationalAlert(event))
+	require.Len(t, messages, 4)
+}
+
+func TestTelegramOperationalAlertsIgnoreClientInputErrors(t *testing.T) {
+	bot, _ := telegramOperationalAlertFixture(t)
+	sent := 0
+	bot.client.Transport = telegramAlertTransport(func(request *http.Request) (*http.Response, error) {
+		sent++
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewBufferString(`{"ok":true,"result":{}}`))}, nil
+	})
+	for _, test := range []struct {
+		source TelegramErrorSource
+		status int
+		wants  bool
+	}{
+		{TelegramErrorRelay, 400, false},
+		{TelegramErrorRelay, 404, false},
+		{TelegramErrorRelay, 422, false},
+		{TelegramErrorRelay, 401, true},
+		{TelegramErrorRelay, 403, true},
+		{TelegramErrorRelay, 429, true},
+		{TelegramErrorRelay, 503, true},
+		{TelegramErrorChannelTest, 400, true},
+		{TelegramErrorChannelTest, 0, true},
+		{TelegramErrorPanic, 500, true},
+	} {
+		before := sent
+		require.NoError(t, bot.sendOperationalAlert(TelegramOperationalError{Source: test.source, ChannelID: test.status, StatusCode: test.status}))
+		assert.Equal(t, test.wants, sent > before, "source=%s status=%d", test.source, test.status)
+	}
+}
+
+func TestTelegramOperationalAlertFailureDoesNotSkipOtherRecipients(t *testing.T) {
+	bot, _ := telegramOperationalAlertFixture(t)
+	bot.adminChats[42] = true
+	delivered := false
+	bot.client.Transport = telegramAlertTransport(func(request *http.Request) (*http.Response, error) {
+		var payload struct {
+			ChatID int64 `json:"chat_id"`
+		}
+		require.NoError(t, common.DecodeJson(request.Body, &payload))
+		if payload.ChatID == 42 {
+			return &http.Response{StatusCode: http.StatusForbidden, Body: io.NopCloser(bytes.NewBufferString("blocked"))}, nil
+		}
+		delivered = true
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewBufferString(`{"ok":true,"result":{}}`))}, nil
+	})
+	err := bot.sendOperationalAlert(TelegramOperationalError{Source: TelegramErrorPanic, StatusCode: 500})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "chat 42: Telegram sendMessage returned HTTP 403")
+	assert.NotContains(t, err.Error(), bot.token)
+	assert.True(t, delivered)
 }

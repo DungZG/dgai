@@ -190,6 +190,11 @@ func main() {
 	}
 	server.Use(gin.CustomRecovery(func(c *gin.Context, err any) {
 		common.SysLog(common.LogText("panic detected: %v", err))
+		service.NotifyTelegramOperationalError(service.TelegramOperationalError{
+			Source: service.TelegramErrorPanic, ChannelID: c.GetInt("channel_id"),
+			Model: c.GetString("original_model"), StatusCode: http.StatusInternalServerError,
+			Endpoint: c.FullPath(), RequestID: c.GetString(common.RequestIdKey),
+		})
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error": gin.H{
 				"message": fmt.Sprintf("Panic detected, error: %v. Please submit a issue here: https://github.com/Calcium-Ion/new-api", err),

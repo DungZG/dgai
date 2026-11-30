@@ -183,6 +183,16 @@ dung` gửi ticket vào nhóm hỗ trợ.
 vào nhóm; admin trả lời bằng cách reply trực tiếp ticket. Bot chỉ chạy ở master
 node. Tạo group sau rồi điền ID âm của group vào biến chat ID.
 
+Bot cũng gửi cảnh báo lỗi upstream (401/403/429/5xx), kiểm thử kênh thất bại và
+panic tới các Telegram ID trong `DGAI_TELEGRAM_ADMIN_IDS`. Cảnh báo chỉ chứa kênh,
+model, HTTP, endpoint và mã yêu cầu; không gửi prompt, API key hay nội dung lỗi
+thô. Lỗi lặp được giới hạn theo `NOTIFY_LIMIT_COUNT` (mặc định 2) trong
+`NOTIFICATION_LIMIT_DURATION_MINUTE` (mặc định 10 phút), riêng từng nguồn/kênh.
+Người nhận phải mở chat với bot và bấm Start trước; chặn bot sẽ khiến gửi thất bại.
+Bot trong gateway không thể báo khi chính gateway dừng; cấu hình Telegram trên
+Uptime Kuma để nhận thông báo DOWN/UP. Kuma cùng VPS không thay thế giám sát từ
+bên ngoài khi toàn bộ VPS hoặc mạng của VPS ngừng hoạt động.
+
 
 ## VietQR (chuyển khoản ngân hàng)
 
