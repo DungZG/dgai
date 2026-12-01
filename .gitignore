@@ -59,3 +59,8 @@ backups/
 
 # Token Optimizer runtime config (holds upstream API keys)
 optimizer.json
+
+# dgai infrastructure design docs — internal hostnames, IPs, security findings
+# never publish these to the public repo
+DGai-*.md
+infrastructure/
