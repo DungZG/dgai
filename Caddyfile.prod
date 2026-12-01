@@ -7,6 +7,12 @@
 #
 # For a staging host that must stay on a self-signed certificate, use
 # Caddyfile.dgai (it adds `tls internal`) instead.
+#
+# IMPORTANT: single-file bind mounts are pinned to the inode at container
+# creation. Editing this file does not reach a running container - recreate the
+# service (`docker compose ... up -d --force-recreate caddy`) after any change.
+#
+# Routes are declared here in full so a host reboot can never drop shop/9r.
 
 www.{$DGAI_SITE_ADDRESS} {
 	redir https://{$DGAI_SITE_ADDRESS}{uri} permanent
@@ -24,6 +30,48 @@ www.{$DGAI_SITE_ADDRESS} {
 
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# Shop tài nguyên Minecraft: stack riêng ở /opt/shop (xem docker-compose.override.yml),
+# Web của shop join chung network dgai_dgai-network nên gọi thẳng tên container;
+# Subdomain vì dgai.io.vn đã thuộc gateway ở trên.
+shop.dgai.io.vn {
+	encode zstd gzip
+
+	reverse_proxy project_shop_plugin-web-1:80 {
+		# Upload gói plugin tới 2 GB: không buffer body, không cắt timeout giữa chừng.
+		flush_interval -1
+		transport http {
+			read_timeout 600s
+			write_timeout 600s
+		}
+	}
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# 9router: kênh fallback giá rẻ, dashboard nội bộ. Container chỉ publish 20128
+# trên loopback; Caddy gọi thẳng qua network dgai_dgai-network.
+9r.dgai.io.vn {
+	encode zstd gzip
+
+	reverse_proxy 9router:20128 {
+		flush_interval -1
+		transport http {
+			read_timeout 300s
+			write_timeout 300s
+		}
+	}
+
+	header {
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
