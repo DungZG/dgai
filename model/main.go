@@ -374,6 +374,7 @@ func migrateDB() error {
 		&SubscriptionOrder{},
 		&UserSubscription{},
 		&SubscriptionPreConsumeRecord{},
+		&SubscriptionQuotaPeriod{},
 		&CustomOAuthProvider{},
 		&UserOAuthBinding{},
 		&PerfMetric{},
@@ -407,7 +408,7 @@ func migrateDB() error {
 			return err
 		}
 	}
-	return nil
+	return MigrateDailySubscriptionSchedules()
 }
 
 func migrateLOGDB() error {

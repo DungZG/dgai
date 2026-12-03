@@ -26,6 +26,48 @@ func getSubscriptionResetSub(t *testing.T, id int) UserSubscription {
 	return sub
 }
 
+func TestNonDailyResetSchedulesUnchanged(t *testing.T) {
+	base, err := time.Parse(time.RFC3339, "2026-12-02T10:30:00Z")
+	require.NoError(t, err)
+	for _, tc := range []struct {
+		period, want string
+		seconds      int64
+	}{
+		{SubscriptionResetWeekly, "2026-12-07T00:00:00Z", 0},
+		{SubscriptionResetMonthly, "2027-01-01T00:00:00Z", 0},
+		{SubscriptionResetCustom, "2026-12-03T10:30:00Z", 86400},
+		{SubscriptionResetNever, "", 0},
+	} {
+		plan := &SubscriptionPlan{QuotaResetPeriod: tc.period, QuotaResetCustomSeconds: tc.seconds}
+		if tc.want == "" {
+			assert.Zero(t, calcNextResetTime(base, plan, 0))
+			continue
+		}
+		want, err := time.Parse(time.RFC3339, tc.want)
+		require.NoError(t, err)
+		assert.Equal(t, want.Unix(), calcNextResetTime(base, plan, 0))
+	}
+}
+
+func TestDailyResetStrictNextVietnam05(t *testing.T) {
+	plan := &SubscriptionPlan{QuotaResetPeriod: SubscriptionResetDaily}
+	for _, tc := range []struct{ base, want string }{
+		{"2026-12-02T21:59:59Z", "2026-12-02T22:00:00Z"},
+		{"2026-12-02T22:00:00Z", "2026-12-03T22:00:00Z"},
+		{"2026-12-02T22:00:01Z", "2026-12-03T22:00:00Z"},
+		{"2026-12-31T23:00:00Z", "2027-01-01T22:00:00Z"},
+	} {
+		base, err := time.Parse(time.RFC3339, tc.base)
+		require.NoError(t, err)
+		want, err := time.Parse(time.RFC3339, tc.want)
+		require.NoError(t, err)
+		for _, loc := range []*time.Location{time.UTC, time.FixedZone("other", -8*3600)} {
+			assert.Equal(t, want.Unix(), calcNextResetTime(base.In(loc), plan, 0), tc.base)
+		}
+		assert.Zero(t, calcNextResetTime(base, plan, want.Unix()-1))
+	}
+}
+
 func TestAdminResetUserSubscriptionsByPlanResetsAllActiveMatchesAndAdvancesTime(t *testing.T) {
 	truncateTables(t)
 

@@ -1778,6 +1778,7 @@
     "Customers scan a VietQR code and transfer the exact amount. Without merchant credentials only the QR image is issued and an administrator must confirm each top-up.": "客户扫描 VietQR 二维码并转入准确金额。未配置商户凭据时只生成二维码图片，每次充值都需要管理员手动确认。",
     "Customize sidebar display content": "个性化设置左侧边栏的显示内容",
     "Daily": "每天",
+    "Daily at 05:00 (Asia/Ho_Chi_Minh)": "每天 05:00（Asia/Ho_Chi_Minh）",
     "Daily Check-in": "每日签到",
     "Daily check-in, received {{quota}}": "用户签到，获得额度 {{quota}}",
     "Daily quota": "每日额度",

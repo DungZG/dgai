@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { type TFunction } from 'i18next'
+import type { TFunction } from 'i18next'
 
 // ============================================================================
 // Duration Unit Options
@@ -32,7 +32,7 @@ export const DURATION_UNITS = [
 
 export const RESET_PERIODS = [
   { value: 'never', labelKey: 'No Reset' },
-  { value: 'daily', labelKey: 'Daily' },
+  { value: 'daily', labelKey: 'Daily at 05:00 (Asia/Ho_Chi_Minh)' },
   { value: 'weekly', labelKey: 'Weekly' },
   { value: 'monthly', labelKey: 'Monthly' },
   { value: 'custom', labelKey: 'Custom (seconds)' },

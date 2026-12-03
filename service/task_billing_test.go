@@ -58,6 +58,9 @@ func TestMain(m *testing.M) {
 		&model.Midjourney{},
 		&model.TopUp{},
 		&model.UserSubscription{},
+		&model.SubscriptionPlan{},
+		&model.SubscriptionQuotaPeriod{},
+		&model.SubscriptionPreConsumeRecord{},
 		&model.SystemTask{},
 		&model.SystemTaskLock{},
 	); err != nil {
@@ -82,6 +85,9 @@ func truncate(t *testing.T) {
 		model.DB.Exec("DELETE FROM midjourneys")
 		model.DB.Exec("DELETE FROM top_ups")
 		model.DB.Exec("DELETE FROM user_subscriptions")
+		model.DB.Exec("DELETE FROM subscription_plans")
+		model.DB.Exec("DELETE FROM subscription_quota_periods")
+		model.DB.Exec("DELETE FROM subscription_pre_consume_records")
 		model.DB.Exec("DELETE FROM system_task_locks")
 		model.DB.Exec("DELETE FROM system_tasks")
 	})
@@ -109,9 +115,12 @@ func seedToken(t *testing.T, id int, userId int, key string, remainQuota int) {
 
 func seedSubscription(t *testing.T, id int, userId int, amountTotal int64, amountUsed int64) {
 	t.Helper()
+	plan := &model.SubscriptionPlan{Id: id, Title: "fixture", QuotaResetPeriod: model.SubscriptionResetNever}
+	require.NoError(t, model.DB.Create(plan).Error)
 	sub := &model.UserSubscription{
 		Id:          id,
 		UserId:      userId,
+		PlanId:      id,
 		AmountTotal: amountTotal,
 		AmountUsed:  amountUsed,
 		Status:      "active",
@@ -916,6 +925,38 @@ func TestRefundTaskQuota_Wallet(t *testing.T) {
 	assert.Equal(t, "test-model", log.ModelName)
 	assert.Zero(t, task.Quota)
 	assert.Zero(t, getTaskQuota(t, task.ID))
+}
+
+func TestSubscriptionFundingAndTaskRetainPeriod(t *testing.T) {
+	truncate(t)
+	seedUser(t, 601, 0)
+	seedChannel(t, 601)
+	seedSubscription(t, 601, 601, 1000, 0)
+	funding := &SubscriptionFunding{requestId: "period-funding", userId: 601, amount: 100}
+	require.NoError(t, funding.PreConsume(100))
+	session := &BillingSession{funding: funding, relayInfo: &relaycommon.RelayInfo{IsPlayground: true}, preConsumedQuota: 100}
+	require.NoError(t, session.reserveFunding(50, true))
+	session.preConsumedQuota += 50
+	session.extraReserved += 50
+	_, err := model.AdminResetUserSubscriptionsByPlan(601, 601, false)
+	require.NoError(t, err)
+	require.NoError(t, session.Settle(175))
+	require.NoError(t, session.Settle(175))
+	assert.Zero(t, getSubscriptionUsed(t, 601))
+	var history model.SubscriptionQuotaPeriod
+	require.NoError(t, model.DB.Where("user_subscription_id = ? AND generation = ?", 601, 0).First(&history).Error)
+	assert.EqualValues(t, 175, history.AmountUsed)
+	// A persisted task remains bound to generation zero after reload/reset.
+	task := makeTask(601, 601, 25, 0, BillingSourceSubscription, 601)
+	task.PrivateData.SubscriptionGeneration = funding.generation
+	require.NoError(t, model.DB.Create(task).Error)
+	var loaded model.Task
+	require.NoError(t, model.DB.First(&loaded, task.ID).Error)
+	assert.True(t, RefundTaskQuota(context.Background(), &loaded, "old period"))
+	assert.True(t, RefundTaskQuota(context.Background(), &loaded, "duplicate"))
+	assert.Zero(t, getSubscriptionUsed(t, 601))
+	require.NoError(t, model.DB.Where("user_subscription_id = ? AND generation = ?", 601, 0).First(&history).Error)
+	assert.EqualValues(t, 150, history.AmountUsed)
 }
 
 func TestRefundTaskQuota_Subscription(t *testing.T) {

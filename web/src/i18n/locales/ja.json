@@ -1778,6 +1778,7 @@
     "Customers scan a VietQR code and transfer the exact amount. Without merchant credentials only the QR image is issued and an administrator must confirm each top-up.": "顧客は VietQR コードを読み取り、正確な金額を振り込みます。マーチャント認証情報がない場合、QR 画像のみが発行され、管理者が各チャージを確認する必要があります。",
     "Customize sidebar display content": "サイドバーの表示内容をカスタマイズ",
     "Daily": "毎日",
+    "Daily at 05:00 (Asia/Ho_Chi_Minh)": "毎日05:00（Asia/Ho_Chi_Minh）",
     "Daily Check-in": "毎日のチェックイン",
     "Daily check-in, received {{quota}}": "デイリーチェックイン、{{quota}} を獲得",
     "Daily quota": "1日あたりの利用枠",

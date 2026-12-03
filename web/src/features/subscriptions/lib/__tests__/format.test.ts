@@ -20,14 +20,69 @@ import { createInstance } from 'i18next'
 import { beforeAll, expect, it } from 'vitest'
 
 import en from '@/i18n/locales/en.json'
+import fr from '@/i18n/locales/fr.json'
+import ja from '@/i18n/locales/ja.json'
+import ru from '@/i18n/locales/ru.json'
+import vi from '@/i18n/locales/vi.json'
+import zhTW from '@/i18n/locales/zh-TW.json'
+import zh from '@/i18n/locales/zh.json'
 
-import { formatPlanQuotaLabel } from '../format'
+import { getResetPeriodOptions } from '../../constants'
+import { formatPlanQuotaLabel, formatResetPeriod } from '../format'
+
+const dailyResetLabels = [
+  ['en', en, 'Daily at 05:00 (Asia/Ho_Chi_Minh)'],
+  ['fr', fr, 'Tous les jours à 05:00 (Asia/Ho_Chi_Minh)'],
+  ['ja', ja, '毎日05:00（Asia/Ho_Chi_Minh）'],
+  ['ru', ru, 'Ежедневно в 05:00 (Asia/Ho_Chi_Minh)'],
+  ['vi', vi, 'Hằng ngày lúc 05:00 (Asia/Ho_Chi_Minh)'],
+  ['zh', zh, '每天 05:00（Asia/Ho_Chi_Minh）'],
+  ['zh-TW', zhTW, '每天 05:00（Asia/Ho_Chi_Minh）'],
+] as const
+
+it.each(dailyResetLabels)(
+  'describes daily resets at 05:00 Vietnam time in %s',
+  async (lng, resource, label) => {
+    const localized = createInstance()
+    await localized.init({
+      lng,
+      fallbackLng: false,
+      resources: { [lng]: resource },
+    })
+    expect(
+      formatResetPeriod({ quota_reset_period: 'daily' }, localized.t)
+    ).toBe(label)
+    expect(
+      getResetPeriodOptions(localized.t).find(
+        (option) => option.value === 'daily'
+      )?.label
+    ).toBe(label)
+  }
+)
 
 const i18n = createInstance()
 
 beforeAll(async () => {
   await i18n.init({ lng: 'en', resources: { en } })
 })
+
+it.each([
+  ['never', 0, 'No Reset'],
+  ['weekly', 0, 'Weekly'],
+  ['monthly', 0, 'Monthly'],
+  ['custom', 86400, 'Every 24 hours'],
+  ['custom', 3600, '1 hours'],
+] as const)(
+  'preserves %s reset descriptions with interval %i',
+  (period, seconds, label) => {
+    expect(
+      formatResetPeriod(
+        { quota_reset_period: period, quota_reset_custom_seconds: seconds },
+        i18n.t
+      )
+    ).toBe(label)
+  }
+)
 
 it.each([
   ['never', 0, 'Total Quota'],

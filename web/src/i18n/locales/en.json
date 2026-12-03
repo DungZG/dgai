@@ -1778,6 +1778,7 @@
     "Customers scan a VietQR code and transfer the exact amount. Without merchant credentials only the QR image is issued and an administrator must confirm each top-up.": "Customers scan a VietQR code and transfer the exact amount. Without merchant credentials only the QR image is issued and an administrator must confirm each top-up.",
     "Customize sidebar display content": "Customize sidebar display content",
     "Daily": "Daily",
+    "Daily at 05:00 (Asia/Ho_Chi_Minh)": "Daily at 05:00 (Asia/Ho_Chi_Minh)",
     "Daily Check-in": "Daily Check-in",
     "Daily check-in, received {{quota}}": "Daily check-in, received {{quota}}",
     "Daily quota": "Daily quota",

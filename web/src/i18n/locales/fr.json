@@ -1778,6 +1778,7 @@
     "Customers scan a VietQR code and transfer the exact amount. Without merchant credentials only the QR image is issued and an administrator must confirm each top-up.": "Les clients scannent un code VietQR et transfèrent le montant exact. Sans identifiants marchand, seule l'image du QR est générée et un administrateur doit confirmer chaque recharge.",
     "Customize sidebar display content": "Personnaliser le contenu affiché dans la barre latérale",
     "Daily": "Quotidien",
+    "Daily at 05:00 (Asia/Ho_Chi_Minh)": "Tous les jours à 05:00 (Asia/Ho_Chi_Minh)",
     "Daily Check-in": "Connexion quotidienne",
     "Daily check-in, received {{quota}}": "Pointage quotidien, {{quota}} reçu",
     "Daily quota": "Quota quotidien",

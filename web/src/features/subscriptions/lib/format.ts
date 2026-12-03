@@ -49,7 +49,7 @@ export function formatResetPeriod(
   t: TFunction
 ): string {
   const period = plan?.quota_reset_period || 'never'
-  if (period === 'daily') return t('Daily')
+  if (period === 'daily') return t('Daily at 05:00 (Asia/Ho_Chi_Minh)')
   if (period === 'weekly') return t('Weekly')
   if (period === 'monthly') return t('Monthly')
   if (period === 'custom') {
